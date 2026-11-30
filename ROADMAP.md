@@ -846,3 +846,21 @@ Só visual: regras, rede (protocolo 13), hitboxes e colisão não mudaram. Detal
   O contorno dobra os vértices do que tem contorno; no software isso pesa mais do que numa GPU de verdade. A primeira tentativa (contorno como segunda passada do material, no mapa inteiro) custava 191 → 362 chamadas no Médio; os gêmeos com alcance de 120 m baixaram para 275. Se o celular sofrer, "Contorno de desenho → Desligado" volta ao custo da 1.5.0.
 - ⬜ Faltam para fases seguintes: efeitos (rastro de vento correndo/deslizando, poeira de pouso) e HUD repaginado.
 
+## v1.7.0 — redesign: skins novas
+
+Só visual: regras, rede (protocolo 13), esqueleto, animações e hitboxes não mudaram. Os ids dos trajes são os mesmos, então quem já tem uma skin continua com ela.
+
+- ✅ Corpo base mais cartum: cabeça 26% maior, ombros, braços e pernas mais fortes, mãos e pés maiores; olhos maiores com brilho, rosto mais redondo, cabelo mais volumoso.
+- ✅ As 11 skins refeitas por cima da base nova (todas dentro de 8.500 triângulos):
+  - Recruta e Recruta Brisa: tênis brancos com biqueira colorida.
+  - Capitão Maré: farda azul-marinho com dragonas e botões dourados e quepe de capitão por cima do aquário.
+  - Entregador: agora tem rosto (antes era um capacete fechado), boné virado para trás e fone com microfone.
+  - Escafandro: dois cilindros de ar vermelhos nas costas.
+  - Faz-Tudo: capacete de obra laranja com giroflex e sorriso de pixels na tela.
+  - Espantalho: olhos de botão (um de cada cor), sorriso costurado e girassol no chapéu.
+  - Explorador das Nuvens: jaqueta vermelha, calça azul, cachecol amarelo e hélice maior.
+  - Astrônomo: anel do planeta passa por baixo do rosto (antes cobria os olhos), bochechas e estrelinhas orbitando.
+  - Guardião da Tempestade: frisos dourados, aletas de vento no elmo e capa mais longa.
+- ✅ Nenhum detalhe solto: a geração empurra cada peça que não encosta no corpo até encostar (`_encostar`), e os detalhes pequenos colados na pele usam os pesos da pele (`_colar_pesos`), então acompanham joelho, ombro e cintura ao correr. `GAPS=0.008 gerar_skins.py <id>` lista o que ainda ficou solto. Astrônomo: capa virou casca das costas com abas (a placa reta se descolava).
+- ✅ Imagens da loja regeradas (`tests/gerar_imagens_loja.gd`); prints em `docs/art/skins_1.7.0.jpg` e `docs/art/loja_skins_1.7.0.jpg` (`tests/capturar_skins.gd`).
+

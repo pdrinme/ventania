@@ -20,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 import estilo_personagem as ep  # noqa: E402
 import gerar_personagem as gp  # noqa: E402
@@ -33,17 +34,21 @@ class Corpo:
 
     def __init__(self):
         self.p = []
+        self.peles = set()
         self.escala_cabeca = ep.ESCALA_CABECA
 
     def add(self, o, osso):
         if osso == "Head":
             ep.escalar_cabeca(o, self.escala_cabeca)
+        else:
+            ep.escalar_extremidade(o, osso)
         self.p.append(gp._osso(o, osso))
         return o
 
     def pele(self, o):
         """Peça com pesos suaves já calculados (corpo, roupas)."""
         self.p.append(o)
+        self.peles.add(o.name)
         return o
 
     def roupa(self, objs):
@@ -73,6 +78,10 @@ def _montar(asset_id, construir):
             n = o.name.split(".")[0]
             cont[n] = cont.get(n, 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
         print("TRIS", sorted(cont.items(), key=lambda kv: -kv[1])[:25])
+    _encostar(c.p)
+    _colar_pesos(c)
+    if os.environ.get("GAPS"):
+        _relatar_soltas(c.p, float(os.environ.get("GAPS")))
     malha = k.unir(c.p, asset_id)
     arm = gp.esqueleto()
     malha.parent = arm
@@ -81,6 +90,187 @@ def _montar(asset_id, construir):
     malha["traje"] = asset_id
     gp.animar(arm)
     bpy.context.scene.frame_start, bpy.context.scene.frame_end = 1, 61
+
+
+class _Pecas:
+    """Geometria das peças em coordenadas do mundo (para achar as que não encostam)."""
+
+    def __init__(self, pecas):
+        self.pecas = pecas
+        self.nomes = [o.name.split(".")[0] for o in pecas]
+        self.atualizar()
+
+    def atualizar(self, so=None):
+        from mathutils.bvhtree import BVHTree
+        if so is None:
+            self.arvs = [None] * len(self.pecas)
+        for i, o in enumerate(self.pecas):
+            if so is not None and i not in so:
+                continue
+            m = o.matrix_world
+            vs = [m @ v.co for v in o.data.vertices]
+            self.arvs[i] = (BVHTree.FromPolygons(vs, [tuple(p.vertices) for p in o.data.polygons]), vs)
+
+    def dist(self, i, j, alcance=0.25):
+        """(distância, vetor que leva i até encostar em j)."""
+        bi, vi = self.arvs[i]
+        bj, vj = self.arvs[j]
+        if bi.overlap(bj):
+            return 0.0, Vector()
+        d, vet = 9.0, Vector()
+        for v in vi[::max(1, len(vi) // 80)]:
+            r = bj.find_nearest(v, alcance)
+            if r[0] is not None and r[3] < d:
+                d, vet = r[3], r[0] - v
+        for v in vj[::max(1, len(vj) // 80)]:
+            r = bi.find_nearest(v, alcance)
+            if r[0] is not None and r[3] < d:
+                d, vet = r[3], v - r[0]
+        return d, vet
+
+    def ligadas(self, folga):
+        n = len(self.pecas)
+        raiz = [i for i, nm in enumerate(self.nomes) if nm == "corpo" or nm in FLUTUAM] or [0]
+        ligado, fila = set(raiz), list(raiz)
+        while fila:
+            i = fila.pop()
+            for j in range(n):
+                if j not in ligado and self.dist(i, j)[0] <= folga:
+                    ligado.add(j)
+                    fila.append(j)
+        return ligado
+
+    def grupos_soltos(self, ligado, folga):
+        soltas = [i for i in range(len(self.pecas)) if i not in ligado]
+        grupos, vistos = [], set()
+        for i in soltas:
+            if i in vistos:
+                continue
+            g, fila = {i}, [i]
+            vistos.add(i)
+            while fila:
+                a = fila.pop()
+                for b in soltas:
+                    if b not in vistos and self.dist(a, b)[0] <= folga:
+                        vistos.add(b)
+                        g.add(b)
+                        fila.append(b)
+            grupos.append(sorted(g))
+        return grupos
+
+
+# o anel do planeta (Astrônomo) flutua de propósito, em volta da cabeça; o que
+# encosta nele (a lua) conta como preso
+FLUTUAM = {"anel"}
+
+
+def _encostar(pecas, folga=0.012, afundar=0.004):
+    """Redesign 1.7: nenhum detalhe solto. Cada grupo de peças que não encosta no
+    corpo (nem em algo ligado a ele) é empurrado até encostar, afundando 4 mm."""
+    pc = _Pecas(pecas)
+    for _ in range(4):
+        ligado = pc.ligadas(folga)
+        grupos = [g for g in pc.grupos_soltos(ligado, folga) if not any(pc.nomes[i] in FLUTUAM for i in g)]
+        if not grupos:
+            return
+        for g in grupos:
+            melhor, vet = 9.0, Vector()
+            for i in g:
+                for j in ligado:
+                    d, v = pc.dist(i, j)
+                    if d < melhor:
+                        melhor, vet = d, v
+            if melhor > 0.25 or vet.length < 1e-6:
+                print("AVISO: peça longe demais para encostar:", [pc.nomes[i] for i in g])
+                continue
+            t = vet.normalized() * (melhor + afundar)
+            for i in g:
+                o = pecas[i]
+                tl = o.matrix_world.inverted().to_3x3() @ t
+                for v in o.data.vertices:
+                    v.co += tl
+            pc.atualizar(set(g))
+
+
+RIGIDOS = ("Head", "Hand", "Foot")     # ossos cujas peças continuam rígidas
+
+
+def _colar_pesos(c, perto=0.02, maior=0.32):
+    """Redesign 1.7: detalhes pequenos encostados na pele (botões, bolsos, remendos,
+    alças, ombreiras...) usam os pesos da pele onde encostam, em vez de um osso só.
+    Assim acompanham o corpo nas dobras (joelho, ombro, cintura) e não "voam" ao
+    correr. A peça inteira recebe os mesmos pesos (não se deforma). Peças grandes
+    (mochilas, tanques) e as da cabeça, mãos e pés continuam rígidas; o que encosta
+    numa peça colada herda os pesos dela."""
+    from mathutils.kdtree import KDTree
+    peles = [o for o in c.p if o.name in c.peles]
+    pts, pesos = [], []
+    for o in peles:
+        m = o.matrix_world
+        nomes = {g.index: g.name for g in o.vertex_groups}
+        for v in o.data.vertices:
+            w = {nomes[g.group]: g.weight for g in v.groups if g.weight > 0.01}
+            if w:
+                pts.append(m @ v.co)
+                pesos.append(w)
+    kd = KDTree(len(pts))
+    for i, p in enumerate(pts):
+        kd.insert(p, i)
+    kd.balance()
+    rig = [o for o in c.p if o.name not in c.peles and len(o.vertex_groups) == 1
+           and not o.vertex_groups[0].name.endswith(RIGIDOS)]
+    pc = _Pecas(rig)
+    novos = {}
+    for i, o in enumerate(rig):
+        vs = pc.arvs[i][1]
+        lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        if (hi - lo).length > maior:
+            continue
+        melhor = (9.0, None)
+        for v in vs[::max(1, len(vs) // 40)]:
+            _, idx, d = kd.find(v)
+            if d < melhor[0]:
+                melhor = (d, idx)
+        if melhor[0] <= perto:
+            # média dos pesos dos vizinhos (evita pegar um vértice isolado)
+            c0 = pts[melhor[1]]
+            soma = {}
+            viz = kd.find_range(c0, 0.03)
+            for _, idx, _ in viz:
+                for g, w in pesos[idx].items():
+                    soma[g] = soma.get(g, 0.0) + w / len(viz)
+            novos[i] = soma
+    fila = list(novos)                      # herança: o que encosta numa peça colada
+    while fila:
+        a = fila.pop()
+        for b in range(len(rig)):
+            if b not in novos and rig[b].vertex_groups[0].name == rig[a].vertex_groups[0].name \
+                    and pc.dist(a, b)[0] <= 0.006:
+                bb = pc.arvs[b][1]
+                if (Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
+                        - Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))).length <= maior:
+                    novos[b] = novos[a]
+                    fila.append(b)
+    for i, w in novos.items():
+        o = rig[i]
+        o.vertex_groups.clear()
+        todos = list(range(len(o.data.vertices)))
+        tot = sum(w.values())
+        for g, x in w.items():
+            if x / tot > 0.02:
+                o.vertex_groups.new(name=g).add(todos, x / tot, "REPLACE")
+
+
+def _relatar_soltas(pecas, folga=0.01):
+    """Diagnóstico: imprime 'SOLTA <nome> <distância>' das peças que não encostam."""
+    pc = _Pecas(pecas)
+    ligado = pc.ligadas(folga)
+    for g in pc.grupos_soltos(ligado, folga):
+        for i in g:
+            d = min(pc.dist(i, j)[0] for j in ligado)
+            c = sum(pc.arvs[i][1], Vector()) / max(1, len(pc.arvs[i][1]))
+            print("SOLTA %-22s %.3f m  centro=(%.2f, %.2f, %.2f)" % (pc.nomes[i], d, c.x, c.y, c.z))
 
 
 def _rebites(c, osso, pontos, cor="dourado", r=0.014):
@@ -127,7 +317,8 @@ def recruta(c, fem=False):
             c.add(k.esfera("brinco", 0.017, (s * 0.17, -0.0, 1.585), "dourado", segmentos=8, aneis=6), "Head")
     for lado, s in LADOS:
         c.varios(ep.mao(lado, s, "couro", punho="madeira_escura"), f"{lado}Hand")
-        c.varios(ep.calcado(lado, s, "couro", sola="madeira_escura", cano=0.12, cadarco="areia"), f"{lado}Foot")
+        c.varios(ep.calcado(lado, s, "branco", sola="coral" if not fem else "teal", tenis=True,
+                            biqueira="teal" if not fem else "roxo", cadarco="amarelo_sol"), f"{lado}Foot")
 
 
 def recruta_brisa(c):
@@ -158,9 +349,10 @@ def capitao_mare(c):
     vidro = k.material_especial("M_vidro_ventania", (0.8, 0.95, 1.0, 0.2))
     agua = k.material_especial("M_agua_ventania", (0.2, 0.6, 0.95, 0.5))
     ME, MC, LT = "metal_escuro", "metal_claro", "dourado"
+    FA = "azul_tormenta"                                         # redesign 1.7: farda de capitão
     corpo = ep.corpo_base("robusto", ME)
     c.pele(corpo)
-    c.pele(_armadura(corpo, "peitoral", MC, ep.entre_z(1.16, 1.43) + ep.ate_x(0.25), 0.045))
+    c.pele(_armadura(corpo, "peitoral", FA, ep.entre_z(1.16, 1.43) + ep.ate_x(0.25), 0.045))
     c.pele(_armadura(corpo, "pelve_placa", MC, ep.entre_z(0.86, 1.0) + ep.ate_x(0.25), 0.04))
     for i, z in enumerate((1.03, 1.075, 1.12)):                 # sanfona da cintura
         c.pele(ep.faixa(corpo, f"sanfona{i}", ME if i % 2 else "pedra_escura", ep.entre_z(z - 0.016, z + 0.016), 0.03))
@@ -168,7 +360,10 @@ def capitao_mare(c):
         c.pele(_armadura(corpo, "braco_placa", MC, ep.braco_entre(s, 0.27, 0.43), 0.035))
         c.pele(_armadura(corpo, "antebraco_placa", MC, ep.braco_entre(s, 0.52, 0.69), 0.04))
         c.pele(ep.faixa(corpo, "faixa_ab", LT, ep.braco_entre(s, 0.6, 0.625), 0.05))
-        c.add(k.caixa("ombreira", (0.17, 0.21, 0.07), (s * 0.27, 0, 1.47), MC, bevel=0.025, rot=(0, s * -15, 0)), f"{lado}UpperArm")
+        c.add(k.caixa("ombreira", (0.17, 0.21, 0.07), (s * 0.27, 0, 1.47), LT, bevel=0.025, rot=(0, s * -15, 0)), f"{lado}UpperArm")
+        for i in range(4):                                       # franja da dragona
+            c.add(k.cilindro("franja", 0.012, 0.06, (s * (0.34 + 0.0), -0.075 + i * 0.05, 1.42), LT, lados=4,
+                             rot=(0, s * -15, 0)), f"{lado}UpperArm")
         _rebites(c, f"{lado}UpperArm", [(s * 0.27 + dx, dy, 1.5) for dx, dy in ((0.05, -0.07), (-0.05, -0.07))], cor=LT, r=0.012)
         c.add(k.caixa("palma", (0.08, 0.1, 0.09), (s * 0.75, 0, 1.38), ME, bevel=0.02), f"{lado}Hand")
         c.add(k.caixa("garra_f", (0.08, 0.025, 0.035), (s * 0.82, -0.045, 1.36), MC, bevel=0.01, rot=(0, 0, s * 10)), f"{lado}Hand")
@@ -180,7 +375,10 @@ def capitao_mare(c):
         # bota pesada de robô, esculpida (a sola segue a forma do pé)
         c.varios(ep.calcado(lado, s, ME, sola="pedra_escura", cano=0.16, biqueira=LT, cadarco=MC), f"{lado}Foot")
     _juntas(c, LT, 0.058, 0.072)
-    c.add(k.caixa("placa_peito", (0.3, 0.03, 0.18), (0, -0.19, 1.27), ME, bevel=0.015), "Chest")
+    c.add(k.caixa("placa_peito", (0.3, 0.03, 0.18), (0, -0.19, 1.27), "branco", bevel=0.015), "Chest")
+    for x in (-0.11, 0.11):                                      # botões dourados da farda
+        for z in (1.17, 1.38):
+            c.add(k.esfera("botao_farda", 0.016, (x, -0.2, z), LT, segmentos=6, aneis=4), "Chest")
     c.add(k.cilindro("manometro", 0.062, 0.03, (0.06, -0.21, 1.3), "branco", lados=14, rot=(90, 0, 0)), "Chest")
     c.add(k.toro("aro_manometro", 0.064, 0.012, (0.06, -0.225, 1.3), LT, rot=(90, 0, 0), seg=14, seg_menor=4), "Chest")
     c.add(k.caixa("ponteiro", (0.008, 0.01, 0.05), (0.07, -0.23, 1.31), "vermelho", rot=(0, 35, 0)), "Chest")
@@ -206,9 +404,15 @@ def capitao_mare(c):
         c.add(k.caixa("borda_x", (L + 0.024, 0.024, 0.024), (0, y, zb + Hh), ME), "Head")
     for x in (-L / 2, L / 2):
         c.add(k.caixa("borda_y", (0.024, P + 0.024, 0.024), (x, 0, zb + Hh), ME), "Head")
-    c.add(k.caixa("tampa", (L * 0.55, P * 0.6, 0.03), (0.06, 0.03, zb + Hh + 0.02), ME, bevel=0.008), "Head")
-    c.add(k.cilindro("bomba_ar", 0.03, 0.07, (-0.13, 0.08, zb + Hh + 0.035), LT, lados=8), "Head")
+    c.add(k.caixa("tampa", (L * 0.7, P * 0.7, 0.03), (0, 0.0, zb + Hh + 0.02), ME, bevel=0.008), "Head")
     c.add(k.cilindro("tubo_ar", 0.008, Hh * 0.8, (-0.13, 0.08, zb + Hh * 0.55), "branco", lados=6), "Head")
+    # quepe de capitão por cima da tampa (copa branca, faixa preta, pala e âncora dourada)
+    zq = zb + Hh + 0.035
+    c.add(k.cilindro("quepe_faixa", 0.15, 0.06, (0, 0.0, zq + 0.03), "preto", lados=18, rot=(-6, 6, 0)), "Head")
+    c.add(k.cilindro("quepe_copa", 0.16, 0.07, (0, 0.01, zq + 0.09), "branco", lados=18, raio_topo=0.2, rot=(-6, 6, 0)), "Head")
+    c.add(k.caixa("quepe_pala", (0.22, 0.1, 0.02), (0, -0.16, zq + 0.01), "preto", bevel=0.01, rot=(18, 0, 0)), "Head")
+    c.add(k.caixa("quepe_cordao", (0.22, 0.012, 0.016), (0, -0.152, zq + 0.045), LT, rot=(-6, 6, 0)), "Head")
+    c.add(k.cilindro("quepe_ancora", 0.03, 0.012, (0, -0.158, zq + 0.075), LT, lados=10, rot=(84, 0, 0)), "Head")
     # dentro: cascalho colorido, pedra, algas e um castelinho
     import random
     rnd = random.Random(7)
@@ -230,9 +434,9 @@ def capitao_mare(c):
 
 # =============================================================== ENTREGADOR
 def entregador(c):
-    """Entregador: capacete de moto fechado (viseira escura com reflexo), jaqueta
-    acolchoada vermelha com faixas refletivas e gola alta, mochila térmica enorme
-    (silhueta quadrada), celular no antebraço, calça cargo e tênis gigantes."""
+    """Entregador: rosto à mostra com boné virado para trás e fone com microfone,
+    jaqueta acolchoada vermelha com faixas refletivas e gola alta, mochila térmica
+    enorme (silhueta quadrada), celular no antebraço, calça cargo e tênis brancos."""
     J, F, CAL = "vermelho", "amarelo_sol", "cinza_tecido"
     corpo = ep.montar_humano(c, "padrao", "pele_3", None, "preto", sem_cabeca=True)
     c.roupa(ep.jaqueta(corpo, J, gola_alta=True, forro="preto", punho="preto", faixas=[(1.18, F), (1.32, F)]))
@@ -241,8 +445,7 @@ def entregador(c):
         c.add(k.caixa("bolso_cargo", (0.05, 0.13, 0.14), (s * 0.2, 0, 0.72), "pedra_media", bevel=0.02), f"{lado}UpperLeg")
         c.add(k.caixa("aba_cargo", (0.055, 0.135, 0.03), (s * 0.2, 0, 0.8), "pedra_media", bevel=0.01), f"{lado}UpperLeg")
         c.varios(ep.mao(lado, s, "preto", punho=J), f"{lado}Hand")
-        c.varios(ep.calcado(lado, s, "branco", sola="laranja", tenis=True, biqueira=J, cadarco="vermelho"), f"{lado}Foot")
-    c.add(k.caixa("pochete", (0.2, 0.07, 0.1), (0.06, -0.16, 0.98), "preto", bevel=0.025), "Hips")
+        c.varios(ep.calcado(lado, s, "branco", sola="laranja", tenis=True, cadarco="vermelho"), f"{lado}Foot")
     # mochila térmica (logo de vento original)
     c.add(k.caixa("mochila", (0.46, 0.34, 0.46), (0, 0.34, 1.27), "laranja", bevel=0.06), "Chest")
     c.add(k.caixa("tampa_mochila", (0.48, 0.36, 0.05), (0, 0.34, 1.51), F, bevel=0.02), "Chest")
@@ -254,16 +457,29 @@ def entregador(c):
         c.add(k.caixa("alca", (0.05, 0.03, 0.34), (s * 0.12, -0.17, 1.3), "preto", bevel=0.008), "Chest")
     c.add(k.caixa("suporte_cel", (0.11, 0.022, 0.075), (0.6, -0.075, 1.4), "preto", bevel=0.01), "LeftLowerArm")
     c.add(k.caixa("tela_cel", (0.09, 0.008, 0.055), (0.6, -0.088, 1.4), "azul_ceu"), "LeftLowerArm")
-    # capacete fechado
-    c.add(k.esfera("capacete", 0.245, (0, 0.01, 1.7), J, escala=(1.0, 1.05, 1.02), segmentos=20, aneis=14), "Head")
-    c.add(k.esfera("viseira", 0.19, (0, -0.16, 1.71), "preto", escala=(1.0, 0.62, 0.6), segmentos=16, aneis=10), "Head")
-    c.add(k.caixa("reflexo_viseira", (0.1, 0.01, 0.025), (-0.06, -0.278, 1.77), "azul_ceu", rot=(0, -15, 0)), "Head")
-    c.add(k.caixa("reflexo2", (0.04, 0.01, 0.015), (0.02, -0.28, 1.79), "branco", rot=(0, -15, 0)), "Head")
-    c.add(k.caixa("queixeira", (0.26, 0.12, 0.09), (0, -0.14, 1.55), J, bevel=0.04), "Head")
-    c.add(k.caixa("respiro", (0.08, 0.01, 0.03), (0, -0.2, 1.55), "preto", bevel=0.008), "Head")
-    c.add(k.caixa("listra_cap", (0.05, 0.42, 0.04), (0, 0.02, 1.93), F, bevel=0.012), "Head")
-    for s in (1, -1):
-        c.add(k.cilindro("tranca", 0.03, 0.02, (s * 0.24, -0.06, 1.68), "metal_escuro", lados=10, rot=(0, 90, 0)), "Head")
+    # redesign 1.7: rosto à mostra (antes era um capacete fechado sem rosto), boné
+    # virado para trás com aba laranja, fone de ouvido com microfone
+    c.add(ep.cabeca("pele_3", bochecha=0.07), "Head")
+    c.varios(ep.olhos(iris="madeira_escura", pele="pele_3", palpebra=0.12), "Head")
+    c.varios(ep.sobrancelhas(cor="preto", grossura=1.15, angulo=-4), "Head")
+    c.varios(ep.nariz(pele="pele_4"), "Head")
+    c.varios(ep.boca(sorriso=0.95, largura=0.055), "Head")
+    c.varios(ep.orelhas(pele="pele_3"), "Head")
+    for o in ep.cabelo("bagunca", "preto"):
+        if o.name.startswith(("calota", "mecha0", "mecha1", "mecha4")):    # escondidos pelo boné
+            bpy.data.objects.remove(o)
+        else:
+            c.add(o, "Head")
+    c.add(k.esfera("bone", 0.192, (0, 0.01, 1.745), J, escala=(1.04, 1.06, 0.62), segmentos=14, aneis=8), "Head")
+    c.add(k.caixa("faixa_bone", (0.05, 0.36, 0.03), (0, 0.0, 1.845), F, bevel=0.01), "Head")
+    c.add(k.cilindro("aba_bone", 0.12, 0.022, (0, 0.2, 1.71), "laranja", lados=16, rot=(-12, 0, 0)), "Head")
+    c.add(k.esfera("botao_bone", 0.022, (0, 0.0, 1.865), F, segmentos=8, aneis=5), "Head")
+    c.add(ep.anel("arco_fone", 0.19, 0.014, (0, 0.0, 1.69), "preto", eixo="Y", seg=12), "Head")
+    for s_ in (1, -1):
+        c.add(k.cilindro("fone", 0.055, 0.045, (s_ * 0.185, 0.0, 1.66), "preto", lados=10, rot=(0, 90, 0)), "Head")
+        c.add(k.cilindro("fone_almofada", 0.045, 0.02, (s_ * 0.208, 0.0, 1.66), F, lados=10, rot=(0, 90, 0)), "Head")
+    c.add(ep.mecha("microfone", (0.2, -0.03, 1.63), (0.08, -0.17, 1.56), 0.009, "preto", curva=(0.02, -0.02, -0.02), cone=False), "Head")
+    c.add(k.esfera("ponta_mic", 0.018, (0.08, -0.17, 1.56), "metal_escuro", segmentos=8, aneis=5), "Head")
 
 
 # =============================================================== ESCAFANDRO
@@ -291,6 +507,13 @@ def escafandro(c):
     _rebites(c, "Chest", [(math.cos(a) * 0.26, math.sin(a) * 0.26, 1.45) for a in [i * math.tau / 14 for i in range(14)]], cor=CH, r=0.016)
     c.add(k.caixa("peso_peito", (0.2, 0.05, 0.14), (0, -0.24, 1.28), CH, bevel=0.025), "Chest")
     c.add(k.caixa("peso_costas", (0.24, 0.05, 0.18), (0, 0.24, 1.28), CH, bevel=0.025), "Chest")
+    # redesign 1.7: dois cilindros de ar vermelhos nas costas, com cintas de latão
+    for s_ in (1, -1):
+        c.add(k.cilindro("cilindro_ar", 0.075, 0.42, (s_ * 0.09, 0.3, 1.22), "vermelho", lados=14), "Chest")
+        c.add(k.esfera("topo_cilindro", 0.075, (s_ * 0.09, 0.3, 1.43), "vermelho", escala=(1, 1, 0.5), segmentos=12, aneis=6), "Chest")
+        c.add(k.cilindro("valvula_cil", 0.022, 0.05, (s_ * 0.09, 0.3, 1.48), LAT, lados=8), "Chest")
+    for z in (1.1, 1.34):
+        c.add(k.caixa("cinta_cil", (0.34, 0.17, 0.03), (0, 0.3, z), LAT, bevel=0.01), "Chest")
     # capacete de latão
     c.add(k.esfera("capacete", 0.27, (0, 0, 1.71), LAT, segmentos=22, aneis=16), "Head")
     c.add(k.cilindro("vigia", 0.105, 0.06, (0, -0.255, 1.71), "lente", lados=18, rot=(90, 0, 0)), "Head")
@@ -352,10 +575,17 @@ def faz_tudo(c):
         c.add(k.caixa("olho", (0.06, 0.012, 0.07), (s * 0.075, -0.17, 1.715), "azul_ceu", bevel=0.012), "Head")
         c.add(k.caixa("brilho_olho", (0.02, 0.012, 0.02), (s * 0.075 + 0.015, -0.172, 1.735), "branco"), "Head")
         c.add(k.cilindro("orelha", 0.05, 0.05, (s * 0.225, 0, 1.69), ME, lados=12, rot=(0, 90, 0)), "Head")
-    c.add(k.toro("boca", 0.045, 0.01, (0, -0.17, 1.66), "azul_ceu", rot=(90, 0, 0), seg=14, seg_menor=4), "Head")
+    # redesign 1.7: sorriso de pixels (antes era um "O" de susto)
+    for x, z in ((-0.06, 1.65), (-0.03, 1.635), (0.0, 1.63), (0.03, 1.635), (0.06, 1.65)):
+        c.add(k.caixa("pixel_boca", (0.03, 0.012, 0.02), (x, -0.17, z), "azul_ceu"), "Head")
     c.add(k.cilindro("pescoco", 0.05, 0.12, (0, 0, 1.47), ME, lados=10), "Neck")
-    c.add(k.cilindro("antena", 0.012, 0.2, (0.12, 0.05, 1.94), ME, lados=6), "Head")
-    c.add(k.esfera("giroflex", 0.045, (0.12, 0.05, 2.05), "laranja", escala=(1, 1, 1.2), segmentos=10, aneis=8), "Head")
+    # capacete de obra laranja com faixa refletiva e giroflex no topo
+    c.add(k.esfera("capacete_obra", 0.25, (0, 0.0, 1.84), "laranja", escala=(1, 0.85, 0.5), segmentos=16, aneis=8), "Head")
+    c.add(k.cilindro("aba_obra", 0.27, 0.018, (0, -0.02, 1.84), "laranja", lados=18, raio_topo=0.25), "Head")
+    c.add(k.caixa("crista_obra", (0.05, 0.36, 0.05), (0, 0, 1.955), "laranja", bevel=0.02), "Head")
+    c.add(k.cilindro("faixa_refletiva", 0.235, 0.025, (0, 0.0, 1.875), "branco", lados=16), "Head")
+    c.add(k.cilindro("base_giroflex", 0.035, 0.03, (0, 0.05, 1.98), ME, lados=8), "Head")
+    c.add(k.esfera("giroflex", 0.04, (0, 0.05, 2.02), "vermelho", escala=(1, 1, 1.2), segmentos=10, aneis=8), "Head")
 
 
 # =============================================================== ESPANTALHO
@@ -393,18 +623,31 @@ def espantalho(c):
     c.add(cab, "Head")
     c.add(k.toro("corda", 0.075, 0.02, (0, 0.005, 1.54), "madeira_media", seg=12, seg_menor=4), "Head")
     c.add(k.caixa("costura_testa", (0.25, 0.01, 0.012), (0, -0.168, 1.745), "madeira_escura", rot=(0, 4, 0)), "Head")
-    for s in (1, -1):
-        for r in (45, -45):
-            c.add(k.caixa("ponto_olho", (0.07, 0.014, 0.016), (s * 0.068, -0.165, 1.69), "preto", rot=(0, r, 0)), "Head")
-    for i in range(5):
-        c.add(k.caixa("ponto_boca", (0.04, 0.012, 0.012), (-0.08 + i * 0.04, -0.16, 1.6 + (0.012 if i % 2 else -0.012)), "preto",
-                      rot=(0, 30 if i % 2 else -30, 0)), "Head")
+    # redesign 1.7: olhos de botão (um de cada cor) e sorriso costurado largo
+    for s, cor, r in ((1, "laranja", 0.05), (-1, "azul_ceu", 0.042)):
+        c.add(k.cilindro("botao_olho", r, 0.024, (s * 0.07, -0.168, 1.69), cor, lados=14, rot=(84, 0, 0)), "Head")
+        c.add(k.toro("aro_botao", r * 0.9, 0.007, (s * 0.07, -0.18, 1.69), "madeira_escura", rot=(84, 0, 0), seg=12, seg_menor=3), "Head")
+        for r2 in (45, -45):
+            c.add(k.caixa("linha_botao", (0.045, 0.006, 0.008), (s * 0.07, -0.184, 1.69), "preto", rot=(0, r2, 0)), "Head")
+    for i in range(7):                                           # sorriso em arco com pontos de costura
+        x = -0.09 + i * 0.03
+        z = 1.6 - 0.035 * (1 - (x / 0.09) ** 2) + 0.012
+        c.add(k.caixa("ponto_boca", (0.036, 0.012, 0.011), (x, -0.162, z), "preto", rot=(0, -math.degrees(math.atan(0.78 * x / 0.09)), 0)), "Head")
+        c.add(k.caixa("ponto_vert", (0.01, 0.012, 0.03), (x, -0.164, z), "preto"), "Head")
     # chapéu de palha de aba larga, torta
     # a copa ENVOLVE o alto da cabeça (antes ficava pousada no topo e a aba "boiava")
     c.add(k.cilindro("aba", 0.36, 0.025, (0, 0.02, 1.785), PAL, lados=20, rot=(-8, 6, 0)), "Head")
     c.add(k.cilindro("copa", 0.19, 0.22, (0, 0.025, 1.885), PAL, lados=16, raio_topo=0.13, rot=(-4, 8, 0)), "Head")
     c.add(k.cilindro("fita", 0.192, 0.04, (0, 0.025, 1.81), "vermelho", lados=16, rot=(-4, 8, 0)), "Head")
     tufo("palha_chapeu", (0.16, 0.05, 1.76), (0, 60, 0), "Head", n=3, comp=0.08)
+    # girassol espetado na fita e remendo na copa
+    gx, gy, gz = -0.17, -0.1, 1.84
+    c.add(k.cilindro("miolo_girassol", 0.035, 0.02, (gx, gy, gz), "madeira_escura", lados=12, rot=(70, 0, -30)), "Head")
+    for i in range(8):
+        a = math.radians(i * 45)
+        c.add(k.esfera("petala_girassol", 0.028, (gx + math.cos(a) * 0.05, gy - 0.005, gz + math.sin(a) * 0.05), "amarelo_sol",
+                       escala=(1.4, 0.35, 0.7), segmentos=6, aneis=4, rot=(0, -i * 45, 0)), "Head")
+    c.add(k.caixa("remendo_chapeu", (0.07, 0.01, 0.06), (0.08, -0.15, 1.9), "coral", bevel=0.006, rot=(-10, 0, 10)), "Head")
     # corvo no ombro esquerdo
     c.add(k.esfera("corvo", 0.065, (0.26, 0.02, 1.52), "preto", escala=(0.8, 1.3, 0.9), segmentos=10, aneis=8), "LeftShoulder")
     c.add(k.esfera("corvo_cab", 0.04, (0.26, -0.07, 1.59), "preto", segmentos=10, aneis=8), "LeftShoulder")
@@ -424,25 +667,30 @@ def explorador(c):
     """Explorador das Nuvens: gorro de aviador de couro com abas, óculos grandes
     no rosto, jaqueta de voo com gola de pelúcia, cachecol comprido ao vento,
     bússola no peito, tubo de mapas e uma mochila-hélice."""
-    JQ, CR, PEL = "madeira_media", "couro", "branco"
+    # redesign 1.7: jaqueta vermelha, calça azul e cachecol amarelo (antes era tudo marrom)
+    JQ, CR, PEL = "vermelho", "couro", "branco"
     corpo = ep.montar_humano(c, "padrao", "pele_2", None, "cabelo_castanho", olhos_cor="madeira_escura", sorriso=0.75)
     c.roupa(ep.jaqueta(corpo, JQ, forro=PEL, punho=PEL))
-    c.roupa(ep.calca(corpo, "terra", "longa", cinto=CR))
+    c.roupa(ep.calca(corpo, "jeans", "longa", cinto=CR))
     for lado, s in LADOS:
         c.add(k.caixa("remendo_asa", (0.08, 0.02, 0.06), (s * 0.35, -0.085, 1.38), "amarelo_sol", bevel=0.008), f"{lado}UpperArm")
         c.varios(ep.mao(lado, s, CR, punho=PEL), f"{lado}Hand")
         c.varios(ep.calcado(lado, s, CR, sola="madeira_escura", cano=0.22, cadarco="madeira_clara"), f"{lado}Foot")
-        c.add(k.esfera("joelheira", 0.075, (s * 0.11, -0.05, 0.53), CR, escala=(1, 0.6, 1), segmentos=8, aneis=5), f"{lado}LowerLeg")
+        c.add(k.esfera("joelheira", 0.075, (s * 0.11, -0.05, 0.53), CR, escala=(1, 0.6, 1), segmentos=6, aneis=4), f"{lado}LowerLeg")
     c.add(k.toro("gola_pelucia", 0.12, 0.055, (0, 0.01, 1.45), PEL, seg=12, seg_menor=4), "Chest")
     c.add(k.cilindro("bussola", 0.05, 0.03, (-0.1, -0.19, 1.33), "dourado", lados=14, rot=(90, 0, 0)), "Chest")
     c.add(k.cilindro("mostrador", 0.04, 0.01, (-0.1, -0.207, 1.33), "branco", lados=14, rot=(90, 0, 0)), "Chest")
     c.add(k.caixa("agulha", (0.008, 0.008, 0.05), (-0.1, -0.213, 1.33), "vermelho", rot=(0, 30, 0)), "Chest")
-    _cachecol(c, "azul_ceu")
+    _cachecol(c, "amarelo_sol")
     # mochila-hélice e tubo de mapas
     c.add(k.caixa("motor", (0.24, 0.16, 0.26), (0, 0.26, 1.27), "metal_escuro", bevel=0.05), "Chest")
     c.add(k.cilindro("eixo", 0.025, 0.12, (0, 0.38, 1.3), "metal_claro", lados=8, rot=(90, 0, 0)), "Chest")
     for a in (0, 90):
-        c.add(k.caixa("pa_helice", (0.5, 0.012, 0.06), (0, 0.44, 1.3), "madeira_clara", bevel=0.012, rot=(0, a + 20, 0)), "Chest")
+        c.add(k.caixa("pa_helice", (0.66, 0.012, 0.075), (0, 0.44, 1.3), "branco", bevel=0.014, rot=(0, a + 20, 0)), "Chest")
+        for sp in (1, -1):                                       # pontas vermelhas
+            ra = math.radians(a + 20)
+            c.add(k.caixa("ponta_helice", (0.1, 0.016, 0.08), (sp * math.cos(ra) * 0.29, 0.44, 1.3 - sp * math.sin(ra) * 0.29),
+                          "vermelho", bevel=0.01, rot=(0, a + 20, 0)), "Chest")
     c.add(k.esfera("cubo", 0.035, (0, 0.45, 1.3), "vermelho", segmentos=8, aneis=5), "Chest")
     c.add(k.cilindro("tubo_mapas", 0.045, 0.5, (-0.22, 0.22, 1.25), CR, lados=10, rot=(0, 25, 0)), "Chest")
     # gorro de aviador com abas e óculos grandes sobre os olhos
@@ -458,7 +706,7 @@ def explorador(c):
         c.add(k.caixa("aba_orelha", (0.04, 0.12, 0.16), (s * 0.175, 0.02, 1.6), CR, bevel=0.02, rot=(0, s * 8, 0)), "Head")
         c.add(k.esfera("pelucia_aba", 0.03, (s * 0.19, 0.02, 1.52), PEL, segmentos=8, aneis=5), "Head")
         c.add(k.cilindro("lente", 0.055, 0.04, (s * 0.068, -0.175, 1.69), "lente", lados=12, rot=(85, 0, 0)), "Head")
-        c.add(k.toro("aro", 0.058, 0.015, (s * 0.068, -0.186, 1.69), "dourado", rot=(85, 0, 0), seg=16, seg_menor=4), "Head")
+        c.add(k.toro("aro", 0.058, 0.015, (s * 0.068, -0.186, 1.69), "dourado", rot=(85, 0, 0), seg=12, seg_menor=4), "Head")
         c.add(k.esfera("brilho_lente", 0.012, (s * 0.068 - 0.02, -0.2, 1.71), "branco", segmentos=6, aneis=4), "Head")
     c.add(k.caixa("ponte_oculos", (0.04, 0.02, 0.02), (0, -0.19, 1.7), "dourado", bevel=0.005), "Head")
     c.add(ep.anel("faixa_oculos", 0.18, 0.014, (0, 0.012, 1.69), "preto", seg=24, rx=0.182, achatado=1.4), "Head")
@@ -526,16 +774,21 @@ def astronomo(c):
     PL, CAPA, OUR = "azul_tormenta", "roxo", "dourado"
     corpo = ep.montar_humano(c, "padrao", "pele_2", None, "preto", sem_cabeca=True)
     c.roupa(ep.jaqueta(corpo, CAPA, gola_alta=True, forro=OUR, punho=OUR, ziper=OUR, comprimento=0.66))
-    c.roupa(ep.calca(corpo, "preto", "longa", bolsos=False))
+    c.roupa(ep.calca(corpo, "teal_escuro", "longa", bolsos=False))
     c.pele(ep.faixa(corpo, "cinto", OUR, ep.entre_z(1.0, 1.04) + ep.ate_x(0.3), 0.04))
     c.add(k.cilindro("luneta_cinto", 0.025, 0.18, (-0.21, -0.06, 0.98), OUR, lados=8, rot=(0, 30, 0)), "Hips")
     for i, (x, z) in enumerate(((0.12, 1.36), (-0.1, 1.2), (0.05, 1.12), (-0.15, 1.38), (0.17, 1.2), (-0.12, 0.85), (0.14, 0.78))):
         c.add(k.esfera("estrela", 0.018, (x, -0.19 if z > 1.0 else -0.17, z), "amarelo_sol", segmentos=6, aneis=4), "Chest" if z > 1.0 else "Hips")
     c.add(k.esfera("lua_emblema", 0.04, (0.0, -0.195, 1.28), "branco", escala=(1, 0.4, 1), segmentos=10, aneis=6), "Chest")
     c.add(k.esfera("lua_sombra", 0.035, (0.018, -0.205, 1.29), CAPA, escala=(1, 0.4, 1), segmentos=10, aneis=6), "Chest")
-    c.add(k.caixa("capa", (0.5, 0.04, 0.72), (0, 0.2, 1.1), CAPA, bevel=0.02, rot=(-8, 0, 0)), "Chest")
+    # capa: casca das costas (segue o tronco) e três abas longas que caem dela
+    # (antes era uma placa reta que se descolava das costas ao correr)
+    c.pele(ep.casca(corpo, "capa", CAPA, ep.entre_z(1.0, 1.46) + ep.ate_x(0.24) + [((0, 0.02, 0), (0, -1, 0))], 0.06))
+    for i in range(3):
+        c.add(ep.mecha("aba_capa", (-0.14 + i * 0.14, 0.17, 1.4), (-0.17 + i * 0.17, 0.27, 0.72), 0.075, CAPA,
+                       curva=(0, 0.05, 0.0), segmentos=4), "Chest")
     for i, x in enumerate((-0.16, 0.05, 0.18)):
-        c.add(k.esfera("estrela_capa", 0.02, (x, 0.23, 0.9 + i * 0.15), "amarelo_sol", segmentos=6, aneis=4), "Chest")
+        c.add(k.esfera("estrela_capa", 0.022, (x * 1.05, 0.3, 0.95 + i * 0.15), "amarelo_sol", segmentos=6, aneis=4), "Chest")
     c.add(k.cilindro("telescopio", 0.06, 0.6, (0.05, 0.3, 1.35), OUR, lados=12, rot=(0, 35, 0), raio_topo=0.045), "Chest")
     c.add(k.cilindro("lente_tel", 0.062, 0.02, (0.23, 0.3, 1.6), "lente", lados=12, rot=(0, 35, 0)), "Chest")
     for lado, s in LADOS:
@@ -546,8 +799,11 @@ def astronomo(c):
     c.add(k.esfera("planeta", 0.22, (0, 0, 1.7), PL, segmentos=22, aneis=16), "Head")
     c.add(k.esfera("continente", 0.1, (0.1, -0.12, 1.79), "teal", escala=(1.2, 0.5, 0.7), segmentos=10, aneis=6), "Head")
     c.add(k.esfera("continente2", 0.07, (-0.14, 0.05, 1.62), "teal", escala=(0.6, 1.2, 0.7), segmentos=10, aneis=6), "Head")
-    c.add(k.toro("anel", 0.34, 0.022, (0, 0, 1.72), "amarelo_sol", rot=(0, 22, -12), seg=28, seg_menor=4), "Head")
-    c.add(k.esfera("lua", 0.05, (-0.33, -0.05, 1.86), "branco", segmentos=10, aneis=8), "Head")
+    # redesign 1.7: anel inclinado para a frente: passa sob o queixo e sobe atrás da cabeça
+    c.add(k.toro("anel", 0.34, 0.024, (0, 0, 1.72), "amarelo_sol", rot=(26, -10, 0), seg=28, seg_menor=4), "Head")
+    c.add(k.esfera("lua", 0.05, (-0.33, 0.05, 1.86), "branco", segmentos=10, aneis=8), "Head")
+    for s in (1, -1):
+        c.add(k.esfera("bochecha", 0.03, (s * 0.12, -0.17, 1.64), "rosa", escala=(1, 0.4, 0.7), segmentos=8, aneis=5), "Head")
     c.varios(ep.olhos(z=1.71, sep=0.075, y_face=-0.195, iris="amarelo_sol", pele=PL, tam=1.05, palpebra=0.28), "Head")
     c.varios(ep.boca(z=1.61, y_face=-0.205, sorriso=0.8, cor="branco"), "Head")
 
@@ -589,7 +845,18 @@ def guardiao(c):
         x = -0.2 + i * 0.1
         c.add(ep.mecha("ponta_capa", (x, 0.2, 1.04), (x * 1.15, 0.27, 0.8 - (i % 2) * 0.07), 0.045, "roxo",
                        curva=(0, 0.03, 0), lados=4, segmentos=2), "Hips")
+    # redesign 1.7: frisos dourados e aletas de vento no elmo (silhueta de longe)
+    c.pele(ep.faixa(corpo, "friso_peito", "dourado", ep.entre_z(1.14, 1.165) + ep.ate_x(0.25), 0.065))
+    for lado, s_ in LADOS:
+        c.pele(ep.faixa(corpo, "friso_manopla", "dourado", ep.braco_entre(s_, 0.52, 0.545), 0.06))
+        c.pele(ep.faixa(corpo, "friso_greva", "dourado", ep.entre_z(0.46, 0.485), 0.06))
+        c.add(ep.mecha("aleta", (s_ * 0.2, 0.02, 1.76), (s_ * 0.34, 0.16, 1.92), 0.05, "branco", curva=(s_ * 0.02, 0, 0.05), lados=5), "Head")
+        c.add(ep.mecha("aleta2", (s_ * 0.2, 0.06, 1.7), (s_ * 0.31, 0.2, 1.8), 0.038, "azul_ceu", curva=(s_ * 0.02, 0, 0.04), lados=5), "Head")
+    for i in range(3):
+        c.add(ep.mecha("capa_longa", (-0.15 + i * 0.15, 0.22, 1.42), (-0.18 + i * 0.18, 0.36, 0.62), 0.07, "roxo",
+                       curva=(0, 0.06, 0), lados=5, segmentos=4), "Chest")
     c.add(k.esfera("elmo", 0.225, (0, 0, 1.69), AR, escala=(1.0, 1.05, 1.08), segmentos=22, aneis=16), "Head")
+    c.add(k.toro("friso_elmo", 0.215, 0.016, (0, 0, 1.79), "dourado", rot=(0, 0, 0), seg=22, seg_menor=4), "Head")
     c.add(k.caixa("viseira_h", (0.26, 0.02, 0.04), (0, -0.228, 1.72), "azul_ceu", bevel=0.006), "Head")
     c.add(k.caixa("viseira_v", (0.045, 0.02, 0.14), (0, -0.228, 1.64), "azul_ceu", bevel=0.006), "Head")
     c.add(k.caixa("maxilar", (0.3, 0.14, 0.1), (0, -0.12, 1.53), AE, bevel=0.035), "Head")
