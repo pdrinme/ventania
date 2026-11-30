@@ -15,6 +15,8 @@ const SPEC := {
 		# da vegetação decorativa (arbustos, girassóis) e quantidade de partículas
 		"detail": {"type": "str_enum", "options": ["baixo", "medio", "alto"], "default": "medio"},
 		"fps_limit": {"type": "int_enum", "options": [30, 60, 90, 120, 0], "default": 60},
+		# contorno de desenho animado (redesign 1.5): nada, só personagens/armas/itens, tudo
+		"outline": {"type": "str_enum", "options": ["off", "characters", "all"], "default": "all"},
 		"vsync": {"type": "bool", "default": true},
 		"window_mode": {"type": "str_enum", "options": ["windowed", "fullscreen"], "default": "windowed", "pc_only": true},
 		"show_fps": {"type": "bool", "default": false},
@@ -48,7 +50,7 @@ const SPEC := {
 ## Rótulos em português para a interface.
 const LABELS := {
 	"profile": "Perfil gráfico", "render_scale": "Resolução 3D", "msaa": "Antisserrilhado (MSAA)",
-	"shadows": "Sombras", "view_distance": "Distância de visão", "detail": "Detalhes do cenário", "baixo": "Baixos", "medio": "Médios", "alto": "Altos", "fps_limit": "Limite de FPS",
+	"shadows": "Sombras", "view_distance": "Distância de visão", "detail": "Detalhes do cenário", "baixo": "Baixos", "medio": "Médios", "alto": "Altos", "fps_limit": "Limite de FPS", "outline": "Contorno de desenho", "characters": "Só personagens e itens", "all": "Tudo",
 	"vsync": "Sincronização vertical", "window_mode": "Modo de janela", "show_fps": "Mostrar FPS",
 	"master": "Volume geral", "music": "Música", "sfx": "Efeitos", "ui": "Interface",
 	"mouse_sensitivity": "Sensibilidade do mouse", "gamepad_sensitivity": "Sensibilidade do controle",

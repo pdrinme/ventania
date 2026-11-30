@@ -29,6 +29,7 @@ static func spawn(pai: Node, traje: String, xf: Transform3D) -> EliminacaoVisual
 func _montar(traje: String) -> void:
 	_modelo = (load(Cosmeticos.outfit_scene(traje)) as PackedScene).instantiate() as Node3D
 	_modelo.rotation.y = PI
+	ArteContorno.apply_fine(_modelo)
 	add_child(_modelo)
 	TrajeFx.attach(_modelo, traje)
 	var ap := _modelo.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer

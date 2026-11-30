@@ -66,6 +66,7 @@ func setup(l: Dictionary, origem := Vector3.INF) -> void:
 		_coluna.visible = anel.visible
 		add_child(_coluna)
 	_modelo = (load(model_path(l)) as PackedScene).instantiate() as Node3D
+	ArteContorno.apply_fine(_modelo)
 	_modelo.position.y = 0.35
 	if l.get("mat", 0) != 0:
 		_modelo.scale = Vector3.ONE * 0.14

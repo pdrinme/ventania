@@ -505,6 +505,7 @@ func _ready() -> void:
 		_malhas_estradas()
 		for g in _giradores:
 			var cena := (load(g[0]) as PackedScene).instantiate() as Node3D
+			ArteContorno.apply_fine(cena)
 			var giro := Girador.new()
 			giro.transform = g[1]
 			giro.velocidade = g[2]
@@ -512,6 +513,8 @@ func _ready() -> void:
 			add_child(giro)
 	for dados_bau in _baus:
 		var bau := (load("res://assets/baus_coletaveis/bau_ventania_01.glb") as PackedScene).instantiate() as Node3D
+		if com_ambiente:
+			ArteContorno.apply_fine(bau)
 		bau.position = dados_bau[0]
 		bau.rotation_degrees.y = dados_bau[1]
 		bau.set_meta("material", ImpactMaterial.MADEIRA)
@@ -524,15 +527,9 @@ func _ready() -> void:
 
 func _ambiente() -> void:
 	var env := Environment.new()
-	# céu em degradê (azul forte no alto, quase branco no horizonte) com sol suave
-	var ceu := ProceduralSkyMaterial.new()
-	ceu.sky_top_color = Color("4f9fe8")
-	ceu.sky_horizon_color = Color("c9ecff")
-	ceu.sky_curve = 0.12
-	ceu.ground_horizon_color = Color("c9ecff")
-	ceu.ground_bottom_color = Color("6cb8d8")
-	ceu.sun_angle_max = 8.0
-	ceu.sun_curve = 0.08
+	# céu de desenho (redesign 1.5): degradê forte, sol com halo e nuvens chapadas
+	var ceu := ShaderMaterial.new()
+	ceu.shader = load("res://world/ilha/ceu.gdshader")
 	var sky := Sky.new()
 	sky.sky_material = ceu
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -540,12 +537,12 @@ func _ambiente() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED   # luz ambiente é cor fixa: sem radiância
 	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
-	env.background_color = Color("8fd3ff")
+	env.background_color = Color("7cc6ff")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("b9c6ff")
 	env.ambient_light_energy = 0.32
 	env.fog_enabled = true
-	env.fog_light_color = Color("c9ecff")
+	env.fog_light_color = Color("b4e0ff")
 	env.fog_density = 0.0016
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
@@ -554,21 +551,34 @@ func _ambiente() -> void:
 	add_child(we)
 	var sol := DirectionalLight3D.new()
 	sol.rotation_degrees = Vector3(-46, -35, 0)
-	sol.light_color = Color("fff0d6")
-	sol.light_energy = 0.85
+	sol.light_color = Color("fff2d2")
+	sol.light_energy = 0.92
 	sol.add_to_group("sol")
 	add_child(sol)
 	var mar := MeshInstance3D.new()
 	var plano := PlaneMesh.new()
 	plano.size = Vector2(LIMITE * 6, LIMITE * 6)
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color("3fb6d9")
-	m.roughness = 0.4
+	var m := ShaderMaterial.new()
+	m.shader = load("res://world/ilha/mar.gdshader")
+	m.set_shader_parameter("costa", _textura_costa())
+	m.set_shader_parameter("meia_largura", LIMITE)
 	plano.material = m
 	mar.mesh = plano
 	mar.position.y = NIVEL_MAR
 	mar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mar)
+
+
+## Mar: "quão raso" em cada ponto da grade do relevo (1 na areia, 0 a 6 m de
+## profundidade), numa textura pequena (201×201) para o shader do mar pintar o raso e a
+## espuma sem textura de profundidade.
+func _textura_costa() -> ImageTexture:
+	var img := Image.create(N, N, false, Image.FORMAT_L8)
+	for j in N:
+		for i in N:
+			var prof := NIVEL_MAR - _amostra(i, j)
+			img.set_pixel(i, j, Color.from_hsv(0, 0, clampf(1.0 - prof / 6.0, 0.0, 1.0)))
+	return ImageTexture.create_from_image(img)
 
 
 func _terreno() -> void:

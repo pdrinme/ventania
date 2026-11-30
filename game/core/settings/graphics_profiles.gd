@@ -3,12 +3,12 @@ extends RefCounted
 ## Perfis gráficos. Cada perfil só preenche valores; o jogador pode mudar
 ## qualquer opção depois (o perfil passa a "custom").
 
-const KEYS := ["render_scale", "msaa", "shadows", "view_distance", "fps_limit", "detail"]
+const KEYS := ["render_scale", "msaa", "shadows", "view_distance", "fps_limit", "detail", "outline"]
 
 const PROFILES := {
-	"performance": {"render_scale": 0.7, "msaa": 0, "shadows": "off", "view_distance": 120.0, "fps_limit": 30, "detail": "baixo"},
-	"balanced": {"render_scale": 0.85, "msaa": 0, "shadows": "low", "view_distance": 250.0, "fps_limit": 60, "detail": "medio"},
-	"quality": {"render_scale": 1.0, "msaa": 2, "shadows": "high", "view_distance": 500.0, "fps_limit": 60, "detail": "alto"},
+	"performance": {"render_scale": 0.7, "msaa": 0, "shadows": "off", "view_distance": 120.0, "fps_limit": 30, "detail": "baixo", "outline": "characters"},
+	"balanced": {"render_scale": 0.85, "msaa": 0, "shadows": "low", "view_distance": 250.0, "fps_limit": 60, "detail": "medio", "outline": "all"},
+	"quality": {"render_scale": 1.0, "msaa": 2, "shadows": "high", "view_distance": 500.0, "fps_limit": 60, "detail": "alto", "outline": "all"},
 }
 
 

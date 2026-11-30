@@ -70,6 +70,7 @@ var fx: TrajeFx                   # efeito do traje (ex.: aquário), se houver
 func _ready() -> void:
 	_modelo = (load(Cosmeticos.outfit_scene(traje)) as PackedScene).instantiate() as Node3D
 	_modelo.rotation.y = PI   # o modelo olha para +Z; o jogo usa -Z como frente
+	ArteContorno.apply_fine(_modelo)
 	add_child(_modelo)
 	fx = TrajeFx.attach(_modelo, traje)
 	_sk = _modelo.find_children("*", "Skeleton3D", true, false)[0]
@@ -322,6 +323,7 @@ func _trocar_modelo(indice: int) -> void:
 		caminho = "res://assets/baus_coletaveis/%s.glb" % ItemDB.consumable(id)["modelo"]
 	if not caminho.is_empty():
 		rig.item_node = (load(caminho) as PackedScene).instantiate() as Node3D
+		ArteContorno.apply_fine(rig.item_node)
 		rig.holder.add_child(rig.item_node)
 		_cano = rig.item_node.find_child("muzzle", true, false) as Node3D
 	rig.equip = 0.0

@@ -36,6 +36,7 @@ func _init() -> void:
 		p.y = mapa.ground_height(p.x, p.z)
 		m.position = p
 		m.rotation_degrees.y = -10
+		ArteContorno.apply_fine(m)
 		root.add_child(m)
 		TrajeFx.attach(m, trajes[i])
 		var ap := m.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer

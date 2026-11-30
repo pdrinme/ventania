@@ -104,6 +104,8 @@ func build() -> int:
 		mmi.visibility_range_end_margin = 20.0
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		_pai.add_child(mmi)
+		if com_visual:
+			ArteContorno.add_scenery_twin(mmi)
 		n += 1
 	_grupos.clear()
 	return n

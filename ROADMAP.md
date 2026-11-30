@@ -824,3 +824,25 @@ Protocolo 13 (nova flag de estado `F_SLIDING` e flag de acerto `HIT_SHIELD_BREAK
 | Alto | fora | 4,4 | 3,4 | 332 | 347 mil |
 | Alto | dentro | 3,8 | 3,5 | 263 | 376 mil |
 
+## v1.6.0 — redesign, fase 2: cartum vibrante com contorno
+
+Só visual: regras, rede (protocolo 13), hitboxes e colisão não mudaram. Detalhes em `docs/art/GUIA_DE_ESTILO.md` §0.
+
+- ✅ Contorno de desenho: fino e recuado nos personagens, armas, itens, baús e marcos; gêmeo de contorno nos grupos de cenário e construções até 120 m. Opção nova em Gráficos (Tudo / Só personagens e itens / Desligado).
+- ✅ Céu com nuvens chapadas e sol com halo; mar com raso, espuma na praia e brilhos; cores mais vivas.
+- ✅ Prints: `docs/art/comparacao_1.6.0.jpg`, `docs/art/antes_1.6/`, `docs/art/depois_1.6/` (`tests/capturar_visual.gd`).
+- ✅ Suíte completa passou.
+- Custo (`bench_mapa`, render por software, 8 s por rota; na 1.5.0 → 1.6.0):
+
+| Perfil | Rota | FPS médio | Chamadas de desenho | Primitivas |
+|---|---|---|---|---|
+| Baixo (contorno só em personagens) | fora | 23,3 → 20,8 | 83 → 108 | 52 → 75 mil |
+| Baixo | dentro | 22,6 → 18,1 | 88 → 126 | 74 → 107 mil |
+| Médio (contorno em tudo) | fora | 12,0 → 10,1 | 191 → 275 | 156 → 256 mil |
+| Médio | dentro | 10,2 → 8,2 | 223 → 338 | 218 → 352 mil |
+| Alto | fora | 4,4 → 3,8 | 332 → 455 | 347 → 581 mil |
+| Alto | dentro | 3,8 → 3,7 | 263 → 402 | 376 → 632 mil |
+
+  O contorno dobra os vértices do que tem contorno; no software isso pesa mais do que numa GPU de verdade. A primeira tentativa (contorno como segunda passada do material, no mapa inteiro) custava 191 → 362 chamadas no Médio; os gêmeos com alcance de 120 m baixaram para 275. Se o celular sofrer, "Contorno de desenho → Desligado" volta ao custo da 1.5.0.
+- ⬜ Faltam para fases seguintes: efeitos (rastro de vento correndo/deslizando, poeira de pouso) e HUD repaginado.
+
