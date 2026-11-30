@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://assets/texturas_materiais/contorno.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/texturas_materiais/paleta_ventania.png" id="2"]
+
+[resource]
+render_priority = -1
+shader = ExtResource("1")
+shader_parameter/paleta = ExtResource("2")
+shader_parameter/largura_px = 2.2
+shader_parameter/recuo_m = 0.14
+shader_parameter/perto_m = 6.0
+shader_parameter/longe_m = 60.0
+shader_parameter/some_m = 140.0

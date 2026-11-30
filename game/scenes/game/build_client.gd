@@ -100,6 +100,7 @@ func _instancia(chave: String, malha: Mesh, xf: Transform3D, id: int) -> String:
 		g.mmi.multimesh = mm
 		g.mmi.visibility_range_end = 320.0
 		add_child(g.mmi)
+		ArteContorno.add_scenery_twin(g.mmi)
 		_grupos[chave] = g
 	g.ids.append(id)
 	g.xforms.append(xf)

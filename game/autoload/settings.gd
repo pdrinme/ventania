@@ -86,7 +86,7 @@ func _apply_key(section: String, key: String) -> void:
 				var modo := DisplayServer.WINDOW_MODE_FULLSCREEN if v == "fullscreen" else DisplayServer.WINDOW_MODE_WINDOWED
 				if DisplayServer.window_get_mode() != modo:
 					DisplayServer.window_set_mode(modo)
-		["graphics", "shadows"], ["graphics", "view_distance"], ["graphics", "detail"]:
+		["graphics", "shadows"], ["graphics", "view_distance"], ["graphics", "detail"], ["graphics", "outline"]:
 			apply_to_world(vp)
 		["graphics", "show_fps"]:
 			var sm := get_node_or_null("/root/SceneManager")
@@ -155,6 +155,13 @@ func particle_factor() -> float:
 	return float(GraphicsProfiles.detail_factors(store.get_value("graphics", "detail"))[2])
 
 
+## Contorno de desenho (redesign 1.5): ver ArteContorno. Desligado, não custa nada.
+func _aplicar_contorno(modo: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	ArteContorno.set_mode(modo, get_tree())
+
+
 func _aplicar_camera(n: Node) -> void:
 	var cam := n as Camera3D
 	if cam:
@@ -179,6 +186,7 @@ func _aplicar_ambiente(n: Node) -> void:
 		var detalhe: String = store.get_value("graphics", "detail")
 		# efeitos de pintura por pixel nos shaders do kit e do terreno
 		RenderingServer.global_shader_parameter_set("detalhe_arte", 0.0 if detalhe == "baixo" else 1.0)
+		_aplicar_contorno(store.get_value("graphics", "outline"))
 		# troca de LOD das malhas mais cedo nos níveis baixos (personagens, construções)
 		var vp := we.get_viewport()
 		if vp:

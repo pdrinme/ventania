@@ -85,6 +85,8 @@ func _montar(item_id: String, raridade: String) -> void:
 	if cena == "" or not ResourceLoader.exists(cena):
 		return
 	var m := (load(cena) as PackedScene).instantiate() as Node3D
+	if categoria == "traje":
+		ArteContorno.apply_fine(m)
 	_giro.add_child(m)
 	match categoria:
 		"traje":

@@ -1,5 +1,22 @@
 # Guia de estilo visual — Ventania
 
+> **Redesign 1.6.0: cartum vibrante com contorno.** Por cima da base abaixo, o jogo
+> ganhou contorno de desenho animado, céu com nuvens chapadas, mar com raso e espuma e
+> cores mais vivas. Veja a seção 0.
+
+![Antes e depois do redesign 1.6.0](comparacao_1.6.0.jpg)
+
+## 0. Redesign 1.6.0 (cartum vibrante com contorno)
+
+- **Contorno** (`contorno.gdshader`, "casco invertido"): a malha é desenhada de novo, só as faces de trás, empurrada pela normal. A largura é proporcional à distância (~3 px numa tela de 720 linhas), afina de 25 a 110 m e some.
+  - Personagens, armas, itens no chão, baús e marcos soltos usam `M_paleta_personagem` (cópia do material do kit) com contorno fino (2,2 px) e **recuado 14 cm** para longe da câmera: olhos, boca e botões ficam atrás do próprio rosto e não viram borrões; a silhueta continua. Use `ArteContorno.apply_fine(no)` em todo modelo novo desse tipo.
+  - Cenário e construções (MultiMesh): um gêmeo de cada grupo com a mesma MultiMesh e só o material de contorno, visível até 120 m (`ArteContorno.add_scenery_twin`). Longe, nem é desenhado.
+  - Gráficos → "Contorno de desenho": Tudo (Médio e Alto), Só personagens e itens (Baixo, padrão do celular), Desligado.
+  - Os shaders não escrevem `POSITION` nem usam `PROJECTION_MATRIX`/`VIEWPORT_SIZE` no vértice: no Compatibility isso quebra as instâncias de MultiMesh.
+- **Céu** (`world/ilha/ceu.gdshader`): degradê azul forte → horizonte claro, sol com halo e nuvens chapadas com beirada lilás, derivando devagar. No detalhe Baixo o fundo continua cor chapada.
+- **Mar** (`world/ilha/mar.gdshader`): turquesa no raso e azul no fundo, duas faixas de espuma que vão e voltam na praia e brilhos que piscam (Médio/Alto). A profundidade vem de uma textura 201×201 gerada do relevo, sem textura de profundidade.
+- **Cor**: saturação +15% no shader do kit (`saturacao`), sombra mais lilás, sol um pouco mais forte, neblina azulada.
+
 Direção (revisão de arte 1.3.0): **cartum caprichoso e levemente torto, original.**
 Formas grandes e amigáveis, cores saturadas com tons pastel nas casas, silhuetas
 legíveis de longe, um toque de imperfeição intencional (troncos curvos, paredes

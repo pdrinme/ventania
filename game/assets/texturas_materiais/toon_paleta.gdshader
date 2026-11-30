@@ -14,7 +14,7 @@ shader_type spatial;
 render_mode specular_disabled;
 
 uniform sampler2D paleta : source_color, filter_nearest, repeat_disable;
-uniform vec3 cor_sombra : source_color = vec3(0.62, 0.66, 0.92);
+uniform vec3 cor_sombra : source_color = vec3(0.55, 0.52, 0.95);
 uniform float limite_luz : hint_range(-1.0, 1.0) = 0.05;
 uniform float suavidade : hint_range(0.0, 0.5) = 0.06;
 uniform float forca_rim : hint_range(0.0, 1.0) = 0.25;
@@ -22,6 +22,8 @@ uniform float forca_rim : hint_range(0.0, 1.0) = 0.25;
 uniform float forca_ao : hint_range(0.0, 1.0) = 0.75;
 // variação de "pintura à mão": manchas suaves e grão fino, para a cor não ficar chapada
 uniform float forca_variacao : hint_range(0.0, 0.3) = 0.07;
+// redesign 1.5: cores mais vivas (1 = paleta original)
+uniform float saturacao : hint_range(0.5, 2.0) = 1.15;
 
 // 1 = efeitos de pintura (manchas/grão por pixel); 0 no detalhe baixo (celular/PC fraco)
 global uniform float detalhe_arte;
@@ -121,6 +123,7 @@ void fragment() {
 		cor *= 1.0 + forca_variacao * (manchas * 1.2 + grao * 0.6);
 	}
 	cor *= mix(1.0, ao_vertice, forca_ao);
+	cor = max(mix(vec3(dot(cor, vec3(0.3, 0.59, 0.11))), cor, saturacao), vec3(0.0));
 	ALBEDO = cor;
 	ROUGHNESS = 1.0;
 }
