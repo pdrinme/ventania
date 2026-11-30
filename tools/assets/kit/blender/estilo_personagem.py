@@ -53,7 +53,7 @@ CORPOS = {
 
 # Cabeça um pouco maior que o "real" (leitura de longe, estilo cartum): todas as
 # peças presas ao osso Head escalam em volta da base do pescoço (gerar_skins).
-ESCALA_CABECA = 1.1
+ESCALA_CABECA = 1.26               # redesign 1.7: cabeça maior (leitura de longe, expressão)
 PIVO_CABECA = (0.0, 0.0, 1.5)
 
 # Ossos (cabeça, cauda) — mesmos de gerar_personagem.OSSOS
@@ -185,12 +185,41 @@ def escalar_cabeca(o, fator=None):
     return o
 
 
+ESCALA_MAO = 1.2                  # redesign 1.7: mãos e pés de desenho (maiores)
+ESCALA_PE = 1.12
+
+
+def escalar_extremidade(o, osso):
+    """Mãos (em volta do pulso) e pés (em volta do tornozelo, no chão) maiores."""
+    if osso.endswith("Hand"):
+        s = 1 if osso.startswith("Left") else -1
+        piv, f = Vector((s * 0.72, 0.0, 1.38)), Vector((ESCALA_MAO,) * 3)
+    elif osso.endswith("Foot"):
+        s = 1 if osso.startswith("Left") else -1
+        piv, f = Vector((s * 0.11, 0.0, 0.0)), Vector((ESCALA_PE, ESCALA_PE, ESCALA_PE * 0.95))
+    else:
+        return o
+    mundo(o)
+    for v in o.data.vertices:
+        d = v.co - piv
+        v.co = piv + Vector((d.x * f.x, d.y * f.y, d.z * f.z))
+    return o
+
+
 # ---------------------------------------------------------------- corpo
 def corpo_base(tipo="padrao", cor="pele_2", sem_bracos=False):
     """Corpo inteiro numa malha só (pescoço até os tornozelos e pulsos). Mais juntas
     que o mínimo: cada uma é um "volume" (peito, deltoide, panturrilha...), e a
     subdivisão as funde em formas contínuas, sem tubos retos."""
     c = dict(CORPOS[tipo])
+    # redesign 1.7: proporção de herói de desenho, mais cheia (tronco +8%, membros +14%;
+    # pulsos e tornozelos quase iguais, para as juntas continuarem marcadas)
+    for chave, f in (("quadril", 1.06), ("cintura", 1.06), ("peito_baixo", 1.08), ("peito", 1.08), ("peito_alto", 1.08),
+                     ("trapezio", 1.12), ("deltoide", 1.26), ("biceps", 1.24), ("cotovelo", 1.16), ("antebraco", 1.24),
+                     ("pulso", 1.04), ("coxa_alta", 1.1), ("coxa", 1.14), ("sobre_joelho", 1.12), ("joelho", 1.1),
+                     ("panturrilha", 1.16), ("canela", 1.12), ("tornozelo", 1.04)):
+        v = c[chave]
+        c[chave] = tuple(x * f for x in v) if isinstance(v, tuple) else v * f
     # a suavização final encolhe os volumes (~10%): membros compensados aqui
     for chave in ("deltoide", "biceps", "cotovelo", "antebraco", "pulso", "coxa_alta", "coxa", "sobre_joelho",
                   "joelho", "panturrilha", "canela", "tornozelo", "pescoco"):
@@ -319,17 +348,18 @@ def anel(nome, raio, espessura, pos, cor, eixo="Z", seg=14, achatado=1.0, rx=Non
 
 
 # ---------------------------------------------------------------- cabeça
-def cabeca(pele="pele_2", z=1.67, tam=1.0, mandibula=0.22, queixo=0.02, bochecha=0.0):
+def cabeca(pele="pele_2", z=1.67, tam=1.0, mandibula=0.14, queixo=0.015, bochecha=0.06):
     """Crânio esculpido: esfera deformada (nuca cheia, mandíbula afinando para o
     queixo, bochechas) + pescoço encaixado embaixo."""
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=0.17 * tam, location=(0, 0, z))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=26, ring_count=16, radius=0.17 * tam, location=(0, 0, z))
     o = bpy.context.active_object
     o.name = "cabeca"
     for v in o.data.vertices:
         p = v.co.copy()                            # local: origem no centro da cabeça
         h = p.z / (0.17 * tam)                     # -1 (queixo) .. 1 (topo)
-        # cabeça um pouco mais alta que larga, nuca para trás
-        p.z *= 1.1
+        # cabeça de desenho: quase redonda (um pouco mais alta), nuca para trás
+        p.z *= 1.04
+        p.x *= 1.04
         if p.y > 0:
             p.y *= 1.08
         if h < 0.1:
@@ -349,22 +379,23 @@ def cabeca(pele="pele_2", z=1.67, tam=1.0, mandibula=0.22, queixo=0.02, bochecha
     return k.pintar(o, pele)
 
 
-def olhos(z=1.675, sep=0.068, tam=1.0, iris="azul_tormenta", pele="pele_2", cilio=False, y_face=-0.152, olhar=(0.0, 0.0),
-          palpebra=0.35, cor_cilio="preto", inclina=0.0):
+def olhos(z=1.675, sep=0.07, tam=1.0, iris="azul_tormenta", pele="pele_2", cilio=False, y_face=-0.152, olhar=(0.0, 0.0),
+          palpebra=0.18, cor_cilio="preto", inclina=0.0):
     """Olhos cartunescos: branco (oval), íris, pupila, dois brilhos, pálpebra de
     cima na cor da pele (dá expressão: 0 aberto .. 1 fechado) e linha de cílio."""
     pecas = []
     for s in (1, -1):
         x = s * sep
-        r = 0.04 * tam
+        r = 0.044 * tam
         base = Vector((x, y_face, z))
-        br = k.esfera("olho_branco", r, base, "branco", escala=(0.85, 0.55, 1.15), segmentos=11, aneis=7)
+        br = k.esfera("olho_branco", r, base, "branco", escala=(0.82, 0.55, 1.22), segmentos=12, aneis=8)
         pecas.append(br)
-        frente = base + Vector((olhar[0] * s * 0.0 + olhar[0] * 0.012, -r * 0.5, olhar[1] * 0.012))
-        pecas.append(k.esfera("iris", r * 0.58, frente, iris, escala=(0.85, 0.35, 1.0), segmentos=10, aneis=6))
-        pecas.append(k.esfera("pupila", r * 0.32, frente + Vector((0, -0.006, 0)), "preto", escala=(0.85, 0.35, 1.0), segmentos=8, aneis=4))
-        pecas.append(k.esfera("brilho", r * 0.16, frente + Vector((0.011, -0.011, 0.014)), "branco", segmentos=6, aneis=4))
-        pecas.append(k.esfera("brilho2", r * 0.08, frente + Vector((-0.008, -0.011, -0.012)), "branco", segmentos=6, aneis=4))
+        # íris grande (desenho) com pupila grande e um brilho forte: lê de longe
+        frente = base + Vector((olhar[0] * 0.012 - s * r * 0.06, -r * 0.5, olhar[1] * 0.012 - r * 0.08))
+        pecas.append(k.esfera("iris", r * 0.66, frente, iris, escala=(0.82, 0.35, 1.08), segmentos=10, aneis=6))
+        pecas.append(k.esfera("pupila", r * 0.4, frente + Vector((0, -0.006, 0)), "preto", escala=(0.82, 0.35, 1.08), segmentos=8, aneis=5))
+        pecas.append(k.esfera("brilho", r * 0.2, frente + Vector((s * 0.008 + 0.006, -0.012, 0.016)), "branco", segmentos=8, aneis=5))
+        pecas.append(k.esfera("brilho2", r * 0.09, frente + Vector((-0.008, -0.012, -0.013)), "branco", segmentos=6, aneis=4))
         # pálpebra superior: casca de esfera na cor da pele, cobrindo o topo do olho
         pal = mundo(k.esfera("palpebra", r * 1.07, base + Vector((0, 0.002, 0)), pele, escala=(0.9, 0.6, 1.2), segmentos=12, aneis=8))
         bm = bmesh.new()
@@ -375,7 +406,7 @@ def olhos(z=1.675, sep=0.068, tam=1.0, iris="azul_tormenta", pele="pele_2", cili
         bm.free()
         pecas.append(pal)
         # cílio / linha da pálpebra
-        lin = mundo(k.toro("cilio", r * 0.92, 0.0065 * (1.4 if cilio else 1.0), base + Vector((0, -0.004, r * 0.02)), cor_cilio,
+        lin = mundo(k.toro("cilio", r * 0.92, 0.0085 * (1.35 if cilio else 1.0), base + Vector((0, -0.004, r * 0.02)), cor_cilio,
                            rot=(90, 0, 0), seg=16, seg_menor=4))
         bm = bmesh.new()
         bm.from_mesh(lin.data)
@@ -411,13 +442,13 @@ def nariz(z=1.63, pele="pele_3", tam=1.0, y_face=-0.165, forma="redondo"):
     if forma == "pontudo":
         o = k.cilindro("nariz", 0.022 * tam, 0.05 * tam, (0, y_face - 0.015, z), pele, lados=8, rot=(80, 0, 0), raio_topo=0.008 * tam)
     else:
-        o = k.esfera("nariz", 0.021 * tam, (0, y_face - 0.006, z + 0.003), pele, escala=(1.05, 0.85, 0.8), segmentos=8, aneis=6)
+        o = k.esfera("nariz", 0.017 * tam, (0, y_face - 0.006, z + 0.003), pele, escala=(1.1, 0.8, 0.75), segmentos=10, aneis=6)
     return [o]
 
 
 def boca(z=1.585, y_face=-0.155, largura=0.05, sorriso=0.6, cor="preto", labio=None):
     """Boca: arco (sorriso > 0) ou reta, com lábio inferior opcional."""
-    o = mundo(k.toro("boca", largura, 0.0075, (0, y_face, z + largura * sorriso * 0.6), cor, rot=(90, 0, 0), seg=18, seg_menor=4))
+    o = mundo(k.toro("boca", largura, 0.0095, (0, y_face, z + largura * sorriso * 0.6), cor, rot=(90, 0, 0), seg=20, seg_menor=4))
     bm = bmesh.new()
     bm.from_mesh(o.data)
     # mantém só o arco de baixo
@@ -483,7 +514,7 @@ def cabelo(estilo, cor, z=1.67, tam=1.0):
     alto), 'bagunca' (mechas para todo lado), 'raspado' (só a calota)."""
     pecas = []
     cz = z + 0.03
-    calota = mundo(k.esfera("calota", 0.184 * tam, (0, 0.02, cz + 0.012), cor, escala=(1.03, 1.07, 0.95), segmentos=18, aneis=12))
+    calota = mundo(k.esfera("calota", 0.19 * tam, (0, 0.02, cz + 0.016), cor, escala=(1.05, 1.08, 0.98), segmentos=18, aneis=12))
     bm = bmesh.new()
     bm.from_mesh(calota.data)
     # corta a calota na testa (frente) e na altura das orelhas (lados)
@@ -497,12 +528,12 @@ def cabelo(estilo, cor, z=1.67, tam=1.0):
     bm.to_mesh(calota.data)
     bm.free()
     sol = calota.modifiers.new("esp", "SOLIDIFY")
-    sol.thickness = 0.012
+    sol.thickness = 0.03                     # redesign 1.7: cabelo com volume (não "pintado")
     _aplicar_mods(calota)
     _suave(calota, 70)
     pecas.append(calota)
     # nuca: volume de cabelo que desce até o pescoço (antes ficava "careca" atrás)
-    nuca = k.esfera("nuca", 0.15 * tam, (0, 0.07, cz - 0.1), cor, escala=(1.0, 0.75, 0.75), segmentos=12, aneis=7)
+    nuca = k.esfera("nuca", 0.16 * tam, (0, 0.075, cz - 0.09), cor, escala=(1.05, 0.8, 0.8), segmentos=12, aneis=7)
     pecas.append(nuca)
     # laterais (têmporas), em todos os estilos: cobrem a lateral da cabeça até a orelha
     for s in (1, -1):
@@ -518,7 +549,7 @@ def cabelo(estilo, cor, z=1.67, tam=1.0):
             mechas += [((0.12, 0.05, cz + 0.08), (0.21, 0.1, cz + 0.02), (0, 0, 0.03), 0.034),
                        ((-0.12, 0.06, cz + 0.08), (-0.21, 0.12, cz + 0.03), (0, 0, 0.03), 0.034)]
         for i, (b, p, cv, r) in enumerate(mechas):
-            pecas.append(mecha(f"mecha{i}", b, p, r * tam, cor, curva=cv))
+            pecas.append(mecha(f"mecha{i}", b, p, r * 1.35 * tam, cor, curva=cv))
         # costeletas
         for s in (1, -1):
             pecas.append(k.esfera("costeleta", 0.034, (s * 0.162, -0.05, cz - 0.06), cor, escala=(0.4, 0.85, 1.5), segmentos=8, aneis=6))
@@ -528,11 +559,11 @@ def cabelo(estilo, cor, z=1.67, tam=1.0):
                 ((0.1, -0.13, cz + 0.12), (-0.05, -0.17, cz + 0.03), (0, -0.03, 0.03), 0.05),
                 ((0.05, -0.14, cz + 0.13), (-0.11, -0.15, cz + 0.06), (0, -0.03, 0.02), 0.045),
                 ((0.13, -0.1, cz + 0.08), (0.15, -0.13, cz - 0.05), (0.02, -0.01, 0), 0.04)]):
-            pecas.append(mecha(f"franja{i}", b, p, r * tam, cor, curva=cv))
+            pecas.append(mecha(f"franja{i}", b, p, r * 1.3 * tam, cor, curva=cv))
         for s in (1, -1):
             pecas.append(mecha("lateral", (s * 0.15, 0.0, cz + 0.05), (s * 0.165, -0.02, cz - 0.13), 0.05, cor, curva=(s * 0.02, 0, 0)))
         pecas.append(k.toro("elastico", 0.04, 0.014, (0, 0.17, cz + 0.12), "coral", rot=(65, 0, 0), seg=10, seg_menor=4))
-        pecas.append(mecha("rabo", (0, 0.18, cz + 0.13), (0, 0.33, cz - 0.2), 0.07, cor, curva=(0, 0.09, 0.05), segmentos=7))
+        pecas.append(mecha("rabo", (0, 0.18, cz + 0.13), (0, 0.33, cz - 0.2), 0.08, cor, curva=(0, 0.09, 0.05), segmentos=5))
         pecas.append(mecha("rabo2", (0.02, 0.19, cz + 0.12), (0.05, 0.3, cz - 0.15), 0.045, cor, curva=(0.02, 0.07, 0.04)))
     return pecas
 

@@ -6,6 +6,9 @@
 
 ![Antes e depois do redesign 1.6.0](comparacao_1.6.0.jpg)
 
+> **Skins 1.7.0.** Corpo base mais cartum (cabeça maior, membros mais fortes, mãos e pés
+> maiores, olhos maiores) e as 11 skins refeitas. Veja `skins_1.7.0.jpg` e a seção 0.1.
+
 ## 0. Redesign 1.6.0 (cartum vibrante com contorno)
 
 - **Contorno** (`contorno.gdshader`, "casco invertido"): a malha é desenhada de novo, só as faces de trás, empurrada pela normal. A largura é proporcional à distância (~3 px numa tela de 720 linhas), afina de 25 a 110 m e some.
@@ -16,6 +19,15 @@
 - **Céu** (`world/ilha/ceu.gdshader`): degradê azul forte → horizonte claro, sol com halo e nuvens chapadas com beirada lilás, derivando devagar. No detalhe Baixo o fundo continua cor chapada.
 - **Mar** (`world/ilha/mar.gdshader`): turquesa no raso e azul no fundo, duas faixas de espuma que vão e voltam na praia e brilhos que piscam (Médio/Alto). A profundidade vem de uma textura 201×201 gerada do relevo, sem textura de profundidade.
 - **Cor**: saturação +15% no shader do kit (`saturacao`), sombra mais lilás, sol um pouco mais forte, neblina azulada.
+
+## 0.1 Skins 1.7.0
+
+- Proporção: cabeça ×1,26 (`ESCALA_CABECA`), mãos ×1,2 e pés ×1,12 (`escalar_extremidade`), ombros, bíceps, antebraços, coxas e panturrilhas 10 a 26% mais grossos (`corpo_base`). Capacetes e cabeças-objeto (aquário, elmo, escafandro) ficam sem a escala da cabeça (`c.escala_cabeca = 1.0`).
+- Rosto: olhos maiores com íris, pupila e brilho; pálpebra mais fina; boca e cílios mais grossos para ler de longe.
+- Cada skin precisa de um elemento que se reconheça na silhueta pequena da loja: quepe, boné com fone, capacete de obra, girassol, hélice, anel de planeta.
+- Orçamento: 8.500 triângulos por skin (`tools/assets/budgets.json`). Gerar: `gerar_skins.py <id>` e `export_glb.py`; conferir com `tests/capturar_skins.gd`.
+
+![Skins antes e depois](skins_1.7.0.jpg)
 
 Direção (revisão de arte 1.3.0): **cartum caprichoso e levemente torto, original.**
 Formas grandes e amigáveis, cores saturadas com tons pastel nas casas, silhuetas

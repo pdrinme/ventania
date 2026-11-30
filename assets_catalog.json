@@ -304,7 +304,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Esqueleto padrão humanoide (nomes Godot), animações idle e acenar",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "recruta_brisa_01",
@@ -320,7 +320,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Traje feminino do personagem-base: mesmo esqueleto, animações e hitbox (Etapa 9)",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "capitao_mare_01",
@@ -336,7 +336,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: aquário no lugar da cabeça (vidro, água, cascalho, algas, castelinho) e corpo de robô de metal; usa M_vidro_ventania e M_agua_ventania",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "entregador_01",
@@ -351,8 +351,8 @@
       "arquivo_exportado": "game/assets/personagens/entregador_01.glb",
       "estado": "importado",
       "referencias": [],
-      "notas": "Skin original: capacete de moto, mochila térmica, jaqueta com faixas refletivas",
-      "atualizado_em": "2026-11-23"
+      "notas": "Skin original: boné virado para trás com fone, mochila térmica, jaqueta com faixas refletivas",
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "escafandro_01",
@@ -368,7 +368,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: mergulhador antigo com capacete de latão de três vigias",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "faz_tudo_01",
@@ -384,7 +384,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: robô de manutenção com cabeça de monitor, giroflex, chave inglesa e esteiras",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "espantalho_01",
@@ -400,7 +400,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: saco de estopa, chapéu de palha, palha nas mangas e um corvo no ombro",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "explorador_01",
@@ -416,7 +416,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: gorro de aviador, óculos, gola de pelúcia, cachecol ao vento e mochila-hélice",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "botanico_01",
@@ -432,7 +432,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: criatura-planta de madeira com coroa de folhas, flor, cogumelos e raízes",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "astronomo_01",
@@ -448,7 +448,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: cabeça de planeta com anel e lua, sobretudo estrelado e telescópio",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "guardiao_01",
@@ -464,7 +464,7 @@
       "estado": "importado",
       "referencias": [],
       "notas": "Skin original: armadura com ombreiras de nuvem, crista de raio e viseira em T",
-      "atualizado_em": "2026-11-23"
+      "atualizado_em": "2026-11-30"
     },
     {
       "id": "peixe_laranja_01",
