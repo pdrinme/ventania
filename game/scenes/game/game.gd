@@ -169,9 +169,7 @@ func _ready() -> void:
 	client.status_received.connect(_on_status)
 	client.shot_received.connect(_on_shot)
 	client.hit_confirmed.connect(_on_hit)
-	client.damaged.connect(func(_i):
-		combat_hud.damage_flash()
-		Audio.play_sfx("dano", -4.0))
+	client.damaged.connect(_on_dano)
 	client.eliminated.connect(_on_elim)
 	client.loot_spawned.connect(_on_loot)
 	client.loot_removed.connect(_on_loot_gone)
@@ -312,7 +310,14 @@ func _physics_process(dt: float) -> void:
 	_seq += 1
 	var cmd := sampler.make_cmd(_seq, camera.yaw_rad(), camera.pitch_rad())
 	cmd.view_tick = maxi(0, int(_tick_render))
+	var vy_antes := pawn.velocity.y
+	var chao_antes := pawn.grounded
+	var deslizava := pawn.sliding
 	Movement.step(pawn, cmd, dt)
+	if pawn.sliding and not deslizava:
+		Audio.play_sfx("deslizar", -6.0)
+	if not chao_antes and pawn.grounded and pawn.queda == 0:
+		camera.land(-vy_antes)
 	_prever_tiro(cmd)
 	modo_build.physics_step(not _morto and (Input.is_action_pressed("fire") or sampler.touch_fire))
 	_pendentes.append(cmd)
@@ -592,7 +597,7 @@ func _prever_tiro(cmd: Protocol.InputCmd) -> void:
 	_fire_next_local = _seq + Protocol.TICK_RATE / float(w["cadencia"])
 	var raio := Combat.aim_ray(pawn.global_position, pawn.crouched, cmd.yaw, cmd.pitch)
 	var movendo := Vector2(pawn.velocity.x, pawn.velocity.z).length() > 0.5
-	var disp := Combat.spread_deg(w, cmd.has(Protocol.BTN_AIM), movendo, pawn.crouched, pawn.grounded)
+	var disp := Combat.spread_deg(w, cmd.has(Protocol.BTN_AIM), movendo, pawn.crouched and not pawn.sliding, pawn.grounded)
 	visual.fire()
 	var cano := visual.muzzle_position()
 	var curto := int(w["projeteis"]) > 1
@@ -601,6 +606,9 @@ func _prever_tiro(cmd: Protocol.InputCmd) -> void:
 		# o traçante sai do CANO e vai até onde a linha da mira bate
 		fx.tracer(cano, fim["pos"], fim["jogador"], curto, fim["normal"])
 	Audio.play_sfx(_som_tiro(id))
+	var forte := id == "trovao" or id == "gaviao"
+	camera.kick(1.6 if forte else 0.5)
+	camera.shake(0.22 if forte else 0.06)
 
 
 ## Mesma regra do CombatServer._picareta, no relógio local (seq): o golpe começa,
@@ -729,9 +737,24 @@ static func _som_tiro(id: String) -> String:
 func _on_hit(h: Dictionary) -> void:
 	hits_confirmed += 1
 	var cabeca: bool = h["flags"] & Protocol.HIT_HEAD != 0
-	combat_hud.hit_marker(cabeca)
+	var matou: bool = h["flags"] & Protocol.HIT_KILL != 0
+	combat_hud.hit_marker(cabeca, matou)
 	Audio.play_sfx("acerto_cabeca" if cabeca else "acerto", -3.0)
 	fx.damage_number(h["pos"], h["damage"], cabeca, h["flags"] & Protocol.HIT_SHIELD != 0)
+	if h["flags"] & Protocol.HIT_SHIELD_BREAK != 0:
+		Audio.play_sfx("escudo_quebrou", -2.0)
+		fx.shield_break(h["pos"])
+	if matou:
+		Audio.play_sfx("eliminou", -1.0)
+
+
+## Levou dano: flash, som, tremor proporcional e seta apontando de onde veio.
+func _on_dano(d: Dictionary) -> void:
+	combat_hud.damage_flash()
+	Audio.play_sfx("dano", -4.0)
+	camera.shake(clampf(float(d["damage"]) / 60.0, 0.12, 0.6))
+	if pawn:
+		combat_hud.damage_from(pawn.global_position, d["from"], camera.yaw_rad())
 
 
 func _on_elim(e: Dictionary) -> void:
@@ -745,8 +768,10 @@ func _on_elim(e: Dictionary) -> void:
 		texto = "%s foi pego pela Tormenta" % vitima
 	combat_hud.kill_feed(texto)
 	_cena_eliminacao(e["victim"])
-	if pawn and e["killer"] == pawn.entity_id and e["victim"] != e["killer"] and _em_partida():
-		match_hud.eliminacoes += 1
+	if pawn and e["killer"] == pawn.entity_id and e["victim"] != e["killer"]:
+		if _em_partida():
+			match_hud.eliminacoes += 1
+		combat_hud.elim_banner(vitima, match_hud.eliminacoes if _em_partida() else 0)
 	if pawn and e["victim"] == pawn.entity_id:
 		if _em_partida():
 			combat_hud.show_eliminated("Eliminado por %s" % quem if e["killer"] != e["victim"] else ("Eliminado pela Tormenta" if na_tormenta else "Você caiu!"))

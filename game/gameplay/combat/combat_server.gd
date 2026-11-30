@@ -340,7 +340,7 @@ func _disparar(c: GameServer.Cliente, cmd: Protocol.InputCmd, s: Inventory.Slot,
 	var p := c.pawn
 	var raio := Combat.aim_ray(p.global_position, p.crouched, cmd.yaw, cmd.pitch)
 	var movendo := Vector2(p.velocity.x, p.velocity.z).length() > 0.5
-	var disp := Combat.spread_deg(w, cmd.has(Protocol.BTN_AIM), movendo, p.crouched, p.grounded)
+	var disp := Combat.spread_deg(w, cmd.has(Protocol.BTN_AIM), movendo, p.crouched and not p.sliding, p.grounded)
 	var dirs := Combat.pellet_dirs(raio["dir"], disp, int(w["projeteis"]), Combat.shot_seed(c.id, cmd.seq))
 	var alcance := float(w["alcance"])
 	var espaco := server.world.get_world_3d().direct_space_state
@@ -405,6 +405,8 @@ func _aplicar_dano(atirador: GameServer.Cliente, alvo: Dictionary, dano: int, ca
 	if alvo.has("cliente") and (alvo["cliente"] as GameServer.Cliente).bot:
 		(alvo["cliente"] as GameServer.Cliente).bot.on_damaged(atirador.id, atirador.pawn.global_position)
 	var flags := (Protocol.HIT_HEAD if cabeca else 0) | (Protocol.HIT_SHIELD if r["shield"] > 0 else 0) | (Protocol.HIT_KILL if r["killed"] else 0)
+	if r["shield"] > 0 and vit.shield == 0:
+		flags |= Protocol.HIT_SHIELD_BREAK
 	server.send_to(atirador.peer_id, Protocol.pack_hit(alvo["id"], dano, flags, pos), true)
 	if alvo.has("cliente"):
 		var v: GameServer.Cliente = alvo["cliente"]

@@ -121,11 +121,12 @@ func is_paused() -> bool:
 
 func device_changed(d: String) -> void:
 	_botao_pausa.visible = d == "toque"
+	var auto: bool = Settings.get_value("controls", "auto_sprint") and not Settings.is_mobile
 	match d:
 		"teclado_mouse":
-			_dica.text = "WASD mover · Espaço pular · Shift correr · Ctrl agachar · Botão direito mirar · Esc pausa"
+			_dica.text = "WASD mover · Espaço pular · Shift %s · Ctrl agachar (correndo: deslizar) · Botão direito mirar · Esc pausa" % ("andar" if auto else "correr")
 		"controle":
-			_dica.text = "Analógico esquerdo mover · A pular · L3 correr · R3 agachar · LT mirar · Start pausa"
+			_dica.text = "Analógico esquerdo mover · A pular · L3 %s · R3 agachar (correndo: deslizar) · LT mirar · Start pausa" % ("andar" if auto else "correr")
 		_:
 			_dica.text = ""
 

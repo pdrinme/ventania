@@ -102,7 +102,9 @@ func make_cmd(seq: int, yaw: float, pitch: float) -> Protocol.InputCmd:
 	_pulo_pendente = false
 	touch_jump = false
 	# toque: empurrar o joystick até a borda corre automaticamente
-	var correr := Input.is_action_pressed("sprint") or touch_move.length() > 0.92
+	# PC: "Correr sempre" (padrão) corre direto e a tecla de correr passa a andar
+	var auto: bool = Settings.get_value("controls", "auto_sprint") and not Settings.is_mobile
+	var correr := (Input.is_action_pressed("sprint") != auto) or touch_move.length() > 0.92
 	if correr:
 		c.buttons |= Protocol.BTN_SPRINT
 	if _agachar_segurado or _agachar_alterna or touch_crouch:

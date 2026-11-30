@@ -51,6 +51,7 @@ var _w_entrada := 0.0             # 0 = locomoção normal, 1 = poses de entrada
 var _w_mergulho := 0.0
 var _w_planador := 0.0
 var _w_preparar := 0.0
+var _w_deslize := 0.0             # 0..1 pose de deslize (F_SLIDING)
 var _inclinacao := Basis()        # orientação procedural do corpo no ar (deitado, mergulho, curvas)
 var _t_ar := 0.0
 var _yaw_ant := 0.0
@@ -424,7 +425,10 @@ func _process(delta: float) -> void:
 	_no_chao_antes = flags_chao
 	_giro_no_lugar(delta, h, flags_chao)
 	_tree.set("parameters/pe/blend_position", maxf(h, VEL_CAMINHAR * 0.8 * _passos))
-	_tree.set("parameters/ag/blend_position", h)
+	var deslizando := _flags & Protocol.F_SLIDING != 0
+	_w_deslize = move_toward(_w_deslize, 1.0 if deslizando else 0.0, delta * 9.0)
+	# deslizando: pernas paradas na pose agachada (o corpo vai pelo embalo)
+	_tree.set("parameters/ag/blend_position", lerpf(h, 0.0, _w_deslize))
 	_tree.set("parameters/agachar/blend_amount", _agachado)
 	_tree.set("parameters/solo_ar/blend_amount", _ar)
 	rig.sprint = move_toward(rig.sprint, 1.0 if h > Movement.WALK_SPEED + 0.6 and rig.ads < 0.1 else 0.0, delta * 5.0)
@@ -532,7 +536,8 @@ func _entrada(delta: float) -> void:
 		var frente := -(Basis(Vector3.UP, rotation.y).z)
 		var a := (_vel - _vel_ant).dot(frente) / delta
 		_acel = lerpf(_acel, clampf(a, -30.0, 30.0), clampf(delta * 6.0, 0.0, 1.0))
-		inc += ground_lean(Vector2(_vel.x, _vel.z).length(), _giro, _acel)
+		inc += ground_lean(Vector2(_vel.x, _vel.z).length(), _giro, _acel) * (1.0 - _w_deslize)
+		inc.x -= 0.32 * _w_deslize            # deslize: tronco para trás (~18°)
 	_yaw_ant = rotation.y
 	_vel_ant = _vel
 	var alvo := Basis(Vector3(1, 0, 0), -inc.x) * Basis(Vector3(0, 0, 1), inc.y + osc)

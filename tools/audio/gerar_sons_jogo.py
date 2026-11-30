@@ -301,3 +301,26 @@ salvar("onibus_portas", portas_onibus(), vol=0.7)
 # eliminação: baque e o vento levando o corpo
 salvar("eliminado", mix(batida(0.35, 700, 70, 0.12), silencio(0.05) + [v * 0.5 for v in whoosh(0.5, 300, 900)]), vol=0.6)
 salvar("rajada", whoosh(1.1, 250, 2200, 0.7), vol=0.6)
+
+
+# ---- v1.5: retorno de combate e movimento (no fim: não mexe na semente dos sons antigos) ----
+def vidro(dur=0.45):
+    """Estilhaço cristalino: vários tons agudos inarmônicos decaindo + ruído brilhante."""
+    n = int(TAXA * dur)
+    r = ruido_filtrado(n, 9000)
+    parciais = [(2350, 0.09), (3170, 0.07), (4020, 0.05), (5230, 0.04), (6610, 0.03)]
+    out = []
+    for i in range(n):
+        t = i / TAXA
+        s = sum(math.sin(2 * math.pi * f * t) * math.exp(-t / d) for f, d in parciais) * 0.35
+        out.append(s + r[i] * 0.5 * env_exp(t, 0.001, 0.04))
+    return out
+
+
+salvar("escudo_quebrou", mix(vidro(), tom([900, 300], 0.18, 0.5, decai=0.06, onda="tri")), vol=0.6)
+# eliminação: "ding" duplo subindo + estalo grave (claro e recompensador)
+salvar("eliminou", mix(clique(180, 0.06, 0.8),
+                        tom([880, 880], 0.12, 0.5, decai=0.07) + tom([1320, 1320], 0.32, 0.5, decai=0.12)), vol=0.6)
+# deslize: chiado de tecido no chão
+salvar("deslizar", [v * env_exp(i / TAXA, 0.02, 0.25) for i, v in enumerate(ruido_filtrado(int(TAXA * 0.6), 1800))], vol=0.45)
+

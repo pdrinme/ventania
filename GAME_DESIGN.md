@@ -40,12 +40,18 @@ Eles ficam em arquivos de dados e serão ajustados com testes de jogo.
 - Câmera em terceira pessoa por cima do ombro, com troca de ombro e mira com zoom.
 - Ações: andar, correr (sprint), pular, agachar, interagir (segurar), recarregar, trocar de slot, modo construção e modo edição.
 - **Velocidades** (m/s): andar 4,5, correr 6,5, agachado 2,5, salto de cerca de 1,4 m.
+- **Correr sempre** (v1.5, PC, ligado por padrão): andar para a frente já corre; a tecla de correr passa a andar. Mirar interrompe a corrida. No celular, empurrar o joystick até a borda corre (como antes).
+- **Deslizar** (v1.5): agachar correndo desliza com um impulso pequeno (até 7,9 m/s), freia sozinho em ~1,3 s no plano e acelera ladeira abaixo (acima de ~9°, até 13 m/s; rampas de construção viram tobogã). Pular no meio levanta e sai com o embalo. Deslizando, o tiro tem a dispersão de quem está em movimento (não a de agachado). Valores em `Movement.SLIDE_*`.
+- **Escalar bordas** (v1.5): no ar, indo para a frente contra uma borda com topo entre 0,45 m e 2,15 m acima dos pés, o personagem ganha impulso e sobe (muros baixos, caixotes, janelas). Paredes de construção (4 m) não são escaláveis.
+- **Câmera** (v1.5): abre um pouco o campo de visão correndo e deslizando, coice visual nos tiros (a mira não sai do lugar), tremor ao levar dano e afunda de leve nos pousos. "Tremor da câmera" pode ser desligado em Interface.
 - **Vida 100 e escudo 100.** O dano passa primeiro pelo escudo.
 - Dano de queda acima de uma altura limite.
 - **PC:** teclado e mouse com teclas remapeáveis, além de controle (gamepad).
 - **Android:** joystick virtual à esquerda, área de câmera à direita, botões contextuais (atirar, pular, agachar, construir) que se reposicionam e redimensionam, e sensibilidade separada para câmera e mira. O HUD tem layout próprio, não é o do PC reduzido.
 
 ## 5. Combate
+
+- **Retorno dos acertos** (v1.5): marcador branco (corpo), amarelo (cabeça) e X vermelho maior na eliminação; números de dano (azuis no escudo); som e estilhaços azuis quando o escudo do alvo quebra; som e faixa "ELIMINOU <NOME> ×N" no centro da tela; setas vermelhas em volta da mira apontando de onde veio o dano.
 
 - **Raridades** (cor e multiplicador de status): Comum (cinza), Incomum (verde), Raro (azul), Épico (roxo), Lendário (dourado) e **Mítico** (degradê animado rosa→ciano; só por eventos e recompensas, nunca em sorteio).
 - **Nomes exibidos:** sempre tipo + nome próprio (ex.: Rifle de Assalto Rajada, Espingarda Trovão, Submetralhadora Zumbido, Pistola Faísca, Rifle de Precisão Gavião).
