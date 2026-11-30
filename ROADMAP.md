@@ -861,5 +861,6 @@ Só visual: regras, rede (protocolo 13), esqueleto, animações e hitboxes não 
   - Explorador das Nuvens: jaqueta vermelha, calça azul, cachecol amarelo e hélice maior.
   - Astrônomo: anel do planeta passa por baixo do rosto (antes cobria os olhos), bochechas e estrelinhas orbitando.
   - Guardião da Tempestade: frisos dourados, aletas de vento no elmo e capa mais longa.
+- ✅ Nenhum detalhe solto: a geração empurra cada peça que não encosta no corpo até encostar (`_encostar`), e os detalhes pequenos colados na pele usam os pesos da pele (`_colar_pesos`), então acompanham joelho, ombro e cintura ao correr. `GAPS=0.008 gerar_skins.py <id>` lista o que ainda ficou solto. Astrônomo: capa virou casca das costas com abas (a placa reta se descolava).
 - ✅ Imagens da loja regeradas (`tests/gerar_imagens_loja.gd`); prints em `docs/art/skins_1.7.0.jpg` e `docs/art/loja_skins_1.7.0.jpg` (`tests/capturar_skins.gd`).
 

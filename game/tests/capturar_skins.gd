@@ -62,5 +62,17 @@ func _init() -> void:
 		await _foto("corpo_%s" % trajes[i])
 		cam.look_at_from_position(b.position + Vector3(0.1, 1.68, 1.25), b.position + Vector3(0, 1.62, 0))
 		await _foto("rosto_%s" % trajes[i])
+	# perfil e correndo (peças soltas aparecem quando o corpo se mexe)
+	var anim := OS.get_environment("SKINS_ANIM")
+	if anim != "":
+		for i in bonecos.size():
+			var b: Node3D = bonecos[i]
+			var ap := b.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+			ap.play(anim)
+			ap.seek(float(OS.get_environment("SKINS_T")) if OS.get_environment("SKINS_T") != "" else 0.2, true)
+			for ang in [90, 150]:
+				b.rotation_degrees.y = ang
+				cam.look_at_from_position(b.position + Vector3(0.0, 1.3, 3.6), b.position + Vector3(0, 1.0, 0))
+				await _foto("%s%d_%s" % [anim, ang, trajes[i]])
 	print("SKINS_OK")
 	quit()

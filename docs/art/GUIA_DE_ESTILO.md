@@ -25,6 +25,7 @@
 - Proporção: cabeça ×1,26 (`ESCALA_CABECA`), mãos ×1,2 e pés ×1,12 (`escalar_extremidade`), ombros, bíceps, antebraços, coxas e panturrilhas 10 a 26% mais grossos (`corpo_base`). Capacetes e cabeças-objeto (aquário, elmo, escafandro) ficam sem a escala da cabeça (`c.escala_cabeca = 1.0`).
 - Rosto: olhos maiores com íris, pupila e brilho; pálpebra mais fina; boca e cílios mais grossos para ler de longe.
 - Cada skin precisa de um elemento que se reconheça na silhueta pequena da loja: quepe, boné com fone, capacete de obra, girassol, hélice, anel de planeta.
+- Nada solto: peças que não encostam no corpo são empurradas até encostar na geração, e os detalhes pequenos na pele seguem os pesos dela (acompanham as dobras). Só o anel do planeta do Astrônomo flutua de propósito. `GAPS=0.008` no gerador lista o que ficou solto.
 - Orçamento: 8.500 triângulos por skin (`tools/assets/budgets.json`). Gerar: `gerar_skins.py <id>` e `export_glb.py`; conferir com `tests/capturar_skins.gd`.
 
 ![Skins antes e depois](skins_1.7.0.jpg)

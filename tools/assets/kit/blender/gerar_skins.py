@@ -20,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 import estilo_personagem as ep  # noqa: E402
 import gerar_personagem as gp  # noqa: E402
@@ -33,6 +34,7 @@ class Corpo:
 
     def __init__(self):
         self.p = []
+        self.peles = set()
         self.escala_cabeca = ep.ESCALA_CABECA
 
     def add(self, o, osso):
@@ -46,6 +48,7 @@ class Corpo:
     def pele(self, o):
         """Peça com pesos suaves já calculados (corpo, roupas)."""
         self.p.append(o)
+        self.peles.add(o.name)
         return o
 
     def roupa(self, objs):
@@ -75,6 +78,10 @@ def _montar(asset_id, construir):
             n = o.name.split(".")[0]
             cont[n] = cont.get(n, 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
         print("TRIS", sorted(cont.items(), key=lambda kv: -kv[1])[:25])
+    _encostar(c.p)
+    _colar_pesos(c)
+    if os.environ.get("GAPS"):
+        _relatar_soltas(c.p, float(os.environ.get("GAPS")))
     malha = k.unir(c.p, asset_id)
     arm = gp.esqueleto()
     malha.parent = arm
@@ -83,6 +90,187 @@ def _montar(asset_id, construir):
     malha["traje"] = asset_id
     gp.animar(arm)
     bpy.context.scene.frame_start, bpy.context.scene.frame_end = 1, 61
+
+
+class _Pecas:
+    """Geometria das peças em coordenadas do mundo (para achar as que não encostam)."""
+
+    def __init__(self, pecas):
+        self.pecas = pecas
+        self.nomes = [o.name.split(".")[0] for o in pecas]
+        self.atualizar()
+
+    def atualizar(self, so=None):
+        from mathutils.bvhtree import BVHTree
+        if so is None:
+            self.arvs = [None] * len(self.pecas)
+        for i, o in enumerate(self.pecas):
+            if so is not None and i not in so:
+                continue
+            m = o.matrix_world
+            vs = [m @ v.co for v in o.data.vertices]
+            self.arvs[i] = (BVHTree.FromPolygons(vs, [tuple(p.vertices) for p in o.data.polygons]), vs)
+
+    def dist(self, i, j, alcance=0.25):
+        """(distância, vetor que leva i até encostar em j)."""
+        bi, vi = self.arvs[i]
+        bj, vj = self.arvs[j]
+        if bi.overlap(bj):
+            return 0.0, Vector()
+        d, vet = 9.0, Vector()
+        for v in vi[::max(1, len(vi) // 80)]:
+            r = bj.find_nearest(v, alcance)
+            if r[0] is not None and r[3] < d:
+                d, vet = r[3], r[0] - v
+        for v in vj[::max(1, len(vj) // 80)]:
+            r = bi.find_nearest(v, alcance)
+            if r[0] is not None and r[3] < d:
+                d, vet = r[3], v - r[0]
+        return d, vet
+
+    def ligadas(self, folga):
+        n = len(self.pecas)
+        raiz = [i for i, nm in enumerate(self.nomes) if nm == "corpo" or nm in FLUTUAM] or [0]
+        ligado, fila = set(raiz), list(raiz)
+        while fila:
+            i = fila.pop()
+            for j in range(n):
+                if j not in ligado and self.dist(i, j)[0] <= folga:
+                    ligado.add(j)
+                    fila.append(j)
+        return ligado
+
+    def grupos_soltos(self, ligado, folga):
+        soltas = [i for i in range(len(self.pecas)) if i not in ligado]
+        grupos, vistos = [], set()
+        for i in soltas:
+            if i in vistos:
+                continue
+            g, fila = {i}, [i]
+            vistos.add(i)
+            while fila:
+                a = fila.pop()
+                for b in soltas:
+                    if b not in vistos and self.dist(a, b)[0] <= folga:
+                        vistos.add(b)
+                        g.add(b)
+                        fila.append(b)
+            grupos.append(sorted(g))
+        return grupos
+
+
+# o anel do planeta (Astrônomo) flutua de propósito, em volta da cabeça; o que
+# encosta nele (a lua) conta como preso
+FLUTUAM = {"anel"}
+
+
+def _encostar(pecas, folga=0.012, afundar=0.004):
+    """Redesign 1.7: nenhum detalhe solto. Cada grupo de peças que não encosta no
+    corpo (nem em algo ligado a ele) é empurrado até encostar, afundando 4 mm."""
+    pc = _Pecas(pecas)
+    for _ in range(4):
+        ligado = pc.ligadas(folga)
+        grupos = [g for g in pc.grupos_soltos(ligado, folga) if not any(pc.nomes[i] in FLUTUAM for i in g)]
+        if not grupos:
+            return
+        for g in grupos:
+            melhor, vet = 9.0, Vector()
+            for i in g:
+                for j in ligado:
+                    d, v = pc.dist(i, j)
+                    if d < melhor:
+                        melhor, vet = d, v
+            if melhor > 0.25 or vet.length < 1e-6:
+                print("AVISO: peça longe demais para encostar:", [pc.nomes[i] for i in g])
+                continue
+            t = vet.normalized() * (melhor + afundar)
+            for i in g:
+                o = pecas[i]
+                tl = o.matrix_world.inverted().to_3x3() @ t
+                for v in o.data.vertices:
+                    v.co += tl
+            pc.atualizar(set(g))
+
+
+RIGIDOS = ("Head", "Hand", "Foot")     # ossos cujas peças continuam rígidas
+
+
+def _colar_pesos(c, perto=0.02, maior=0.32):
+    """Redesign 1.7: detalhes pequenos encostados na pele (botões, bolsos, remendos,
+    alças, ombreiras...) usam os pesos da pele onde encostam, em vez de um osso só.
+    Assim acompanham o corpo nas dobras (joelho, ombro, cintura) e não "voam" ao
+    correr. A peça inteira recebe os mesmos pesos (não se deforma). Peças grandes
+    (mochilas, tanques) e as da cabeça, mãos e pés continuam rígidas; o que encosta
+    numa peça colada herda os pesos dela."""
+    from mathutils.kdtree import KDTree
+    peles = [o for o in c.p if o.name in c.peles]
+    pts, pesos = [], []
+    for o in peles:
+        m = o.matrix_world
+        nomes = {g.index: g.name for g in o.vertex_groups}
+        for v in o.data.vertices:
+            w = {nomes[g.group]: g.weight for g in v.groups if g.weight > 0.01}
+            if w:
+                pts.append(m @ v.co)
+                pesos.append(w)
+    kd = KDTree(len(pts))
+    for i, p in enumerate(pts):
+        kd.insert(p, i)
+    kd.balance()
+    rig = [o for o in c.p if o.name not in c.peles and len(o.vertex_groups) == 1
+           and not o.vertex_groups[0].name.endswith(RIGIDOS)]
+    pc = _Pecas(rig)
+    novos = {}
+    for i, o in enumerate(rig):
+        vs = pc.arvs[i][1]
+        lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs)))
+        hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+        if (hi - lo).length > maior:
+            continue
+        melhor = (9.0, None)
+        for v in vs[::max(1, len(vs) // 40)]:
+            _, idx, d = kd.find(v)
+            if d < melhor[0]:
+                melhor = (d, idx)
+        if melhor[0] <= perto:
+            # média dos pesos dos vizinhos (evita pegar um vértice isolado)
+            c0 = pts[melhor[1]]
+            soma = {}
+            viz = kd.find_range(c0, 0.03)
+            for _, idx, _ in viz:
+                for g, w in pesos[idx].items():
+                    soma[g] = soma.get(g, 0.0) + w / len(viz)
+            novos[i] = soma
+    fila = list(novos)                      # herança: o que encosta numa peça colada
+    while fila:
+        a = fila.pop()
+        for b in range(len(rig)):
+            if b not in novos and rig[b].vertex_groups[0].name == rig[a].vertex_groups[0].name \
+                    and pc.dist(a, b)[0] <= 0.006:
+                bb = pc.arvs[b][1]
+                if (Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb)))
+                        - Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))).length <= maior:
+                    novos[b] = novos[a]
+                    fila.append(b)
+    for i, w in novos.items():
+        o = rig[i]
+        o.vertex_groups.clear()
+        todos = list(range(len(o.data.vertices)))
+        tot = sum(w.values())
+        for g, x in w.items():
+            if x / tot > 0.02:
+                o.vertex_groups.new(name=g).add(todos, x / tot, "REPLACE")
+
+
+def _relatar_soltas(pecas, folga=0.01):
+    """Diagnóstico: imprime 'SOLTA <nome> <distância>' das peças que não encostam."""
+    pc = _Pecas(pecas)
+    ligado = pc.ligadas(folga)
+    for g in pc.grupos_soltos(ligado, folga):
+        for i in g:
+            d = min(pc.dist(i, j)[0] for j in ligado)
+            c = sum(pc.arvs[i][1], Vector()) / max(1, len(pc.arvs[i][1]))
+            print("SOLTA %-22s %.3f m  centro=(%.2f, %.2f, %.2f)" % (pc.nomes[i], d, c.x, c.y, c.z))
 
 
 def _rebites(c, osso, pontos, cor="dourado", r=0.014):
@@ -593,9 +781,14 @@ def astronomo(c):
         c.add(k.esfera("estrela", 0.018, (x, -0.19 if z > 1.0 else -0.17, z), "amarelo_sol", segmentos=6, aneis=4), "Chest" if z > 1.0 else "Hips")
     c.add(k.esfera("lua_emblema", 0.04, (0.0, -0.195, 1.28), "branco", escala=(1, 0.4, 1), segmentos=10, aneis=6), "Chest")
     c.add(k.esfera("lua_sombra", 0.035, (0.018, -0.205, 1.29), CAPA, escala=(1, 0.4, 1), segmentos=10, aneis=6), "Chest")
-    c.add(k.caixa("capa", (0.5, 0.04, 0.72), (0, 0.2, 1.1), CAPA, bevel=0.02, rot=(-8, 0, 0)), "Chest")
+    # capa: casca das costas (segue o tronco) e três abas longas que caem dela
+    # (antes era uma placa reta que se descolava das costas ao correr)
+    c.pele(ep.casca(corpo, "capa", CAPA, ep.entre_z(1.0, 1.46) + ep.ate_x(0.24) + [((0, 0.02, 0), (0, -1, 0))], 0.06))
+    for i in range(3):
+        c.add(ep.mecha("aba_capa", (-0.14 + i * 0.14, 0.17, 1.4), (-0.17 + i * 0.17, 0.27, 0.72), 0.075, CAPA,
+                       curva=(0, 0.05, 0.0), segmentos=4), "Chest")
     for i, x in enumerate((-0.16, 0.05, 0.18)):
-        c.add(k.esfera("estrela_capa", 0.02, (x, 0.23, 0.9 + i * 0.15), "amarelo_sol", segmentos=6, aneis=4), "Chest")
+        c.add(k.esfera("estrela_capa", 0.022, (x * 1.05, 0.3, 0.95 + i * 0.15), "amarelo_sol", segmentos=6, aneis=4), "Chest")
     c.add(k.cilindro("telescopio", 0.06, 0.6, (0.05, 0.3, 1.35), OUR, lados=12, rot=(0, 35, 0), raio_topo=0.045), "Chest")
     c.add(k.cilindro("lente_tel", 0.062, 0.02, (0.23, 0.3, 1.6), "lente", lados=12, rot=(0, 35, 0)), "Chest")
     for lado, s in LADOS:
@@ -609,8 +802,6 @@ def astronomo(c):
     # redesign 1.7: anel inclinado para a frente: passa sob o queixo e sobe atrás da cabeça
     c.add(k.toro("anel", 0.34, 0.024, (0, 0, 1.72), "amarelo_sol", rot=(26, -10, 0), seg=28, seg_menor=4), "Head")
     c.add(k.esfera("lua", 0.05, (-0.33, 0.05, 1.86), "branco", segmentos=10, aneis=8), "Head")
-    for i, (x, z) in enumerate(((0.3, 1.95), (-0.24, 2.0), (0.2, 2.06))):   # estrelinhas orbitando
-        c.add(k.esfera("estrela_orbita", 0.025, (x, 0.08, z), "amarelo_sol", segmentos=6, aneis=4), "Head")
     for s in (1, -1):
         c.add(k.esfera("bochecha", 0.03, (s * 0.12, -0.17, 1.64), "rosa", escala=(1, 0.4, 0.7), segmentos=8, aneis=5), "Head")
     c.varios(ep.olhos(z=1.71, sep=0.075, y_face=-0.195, iris="amarelo_sol", pele=PL, tam=1.05, palpebra=0.28), "Head")
