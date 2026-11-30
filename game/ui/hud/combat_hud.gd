@@ -35,6 +35,11 @@ var _eliminado: Label
 var _marcador: Control
 var _marcador_t := 0.0
 var _marcador_cabeca := false
+var _marcador_elim := false
+var _setas: Control                 # indicador de direção do dano
+var _setas_lista: Array = []        # [{"ang": rad (tela), "t": s}]
+var _faixa_elim: Label              # "ELIMINOU <nome>" no centro (v1.5)
+var _faixa_t := 0.0
 var _dano_t := 0.0
 var _vinheta: ColorRect
 var _status := {}
@@ -173,6 +178,26 @@ func _ready() -> void:
 	_marcador.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_marcador.draw.connect(_desenhar_marcador)
 	add_child(_marcador)
+
+	_setas = Control.new()
+	_setas.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_setas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_setas.draw.connect(_desenhar_setas)
+	add_child(_setas)
+
+	_faixa_elim = Label.new()
+	_faixa_elim.theme_type_variation = "Titulo"
+	_faixa_elim.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_faixa_elim.add_theme_color_override("font_color", Color("ffd23c"))
+	_faixa_elim.add_theme_font_size_override("font_size", 30)
+	_contorno(_faixa_elim)
+	_faixa_elim.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_faixa_elim.anchor_top = 0.2
+	_faixa_elim.anchor_bottom = 0.2
+	_faixa_elim.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_faixa_elim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_faixa_elim.visible = false
+	add_child(_faixa_elim)
 	update_status({"hp": 100, "shield": 0, "selected": 0, "action": 0, "action_left_ms": 0, "action_total_ms": 0,
 			"slots": [], "ammo": []})
 
@@ -328,10 +353,55 @@ func _desenhar_balao() -> void:
 	_balao.draw_string(fonte, Vector2(c.x + w_tecla / 2 + 12, c.y + 7), _balao_texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam_t, Color.WHITE)
 
 
-func hit_marker(cabeca: bool) -> void:
-	_marcador_t = 0.18
+func hit_marker(cabeca: bool, eliminou := false) -> void:
+	_marcador_t = 0.35 if eliminou else 0.18
 	_marcador_cabeca = cabeca
+	_marcador_elim = eliminou
 	_marcador.queue_redraw()
+
+
+## Dano vindo de `de`: seta em volta da mira apontando para a origem, relativa a
+## para onde a câmera olha (yaw em rad). Some em 1,2 s.
+func damage_from(eu: Vector3, de: Vector3, yaw: float) -> void:
+	var d := de - eu
+	if Vector2(d.x, d.z).length() < 0.5:
+		return
+	# ângulo na tela: 0 = para cima (frente), positivo = direita
+	var frente := Vector2(-sin(yaw), -cos(yaw))
+	var direita := Vector2(cos(yaw), -sin(yaw))
+	var v := Vector2(d.x, d.z).normalized()
+	var ang := atan2(v.dot(direita), v.dot(frente))
+	for s in _setas_lista:
+		if absf(wrapf(s["ang"] - ang, -PI, PI)) < 0.35:
+			s["ang"] = ang
+			s["t"] = 1.2
+			return
+	_setas_lista.append({"ang": ang, "t": 1.2})
+	if _setas_lista.size() > 4:
+		_setas_lista.pop_front()
+
+
+## Faixa de eliminação no centro da tela. total > 0 mostra a contagem da partida.
+func elim_banner(nome: String, total: int) -> void:
+	_faixa_elim.text = ("ELIMINOU %s" % nome.to_upper()) + ("   ×%d" % total if total > 0 else "")
+	_faixa_elim.visible = true
+	_faixa_t = 2.2
+	_faixa_elim.pivot_offset = _faixa_elim.size / 2.0
+	_faixa_elim.scale = Vector2(1.35, 1.35)
+
+
+func _desenhar_setas() -> void:
+	var raio := 120.0
+	for s in _setas_lista:
+		var a: float = clampf(s["t"] / 0.5, 0.0, 1.0)
+		var dirv := Vector2(sin(s["ang"]), -cos(s["ang"]))
+		var lado := Vector2(-dirv.y, dirv.x)
+		var ponta := dirv * (raio + 26.0)
+		var base := dirv * raio
+		var pts := PackedVector2Array([ponta, base + lado * 22.0, base + dirv * 8.0, base - lado * 22.0])
+		_setas.draw_colored_polygon(pts, Color(1.0, 0.25, 0.2, 0.85 * a))
+		pts.append(ponta)
+		_setas.draw_polyline(pts, Color(0.14, 0.15, 0.17, 0.7 * a), 2.5, true)
 
 
 func damage_flash() -> void:
@@ -393,13 +463,26 @@ func show_eliminated(texto: String) -> void:
 func _desenhar_marcador() -> void:
 	if _marcador_t <= 0.0:
 		return
-	var c := Color("ffd23c") if _marcador_cabeca else Color.WHITE
+	# eliminação: X vermelho maior; cabeça: amarelo; corpo: branco
+	var c := Color("ff3d4a") if _marcador_elim else (Color("ffd23c") if _marcador_cabeca else Color.WHITE)
+	var k := 1.45 if _marcador_elim else 1.0
 	for s in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-		_marcador.draw_line(s * 8.0, s * 16.0, Color("24252c"), 6.0)
-		_marcador.draw_line(s * 8.0, s * 16.0, c, 3.0)
+		_marcador.draw_line(s * 8.0 * k, s * 16.0 * k, Color("24252c"), 6.0 * k)
+		_marcador.draw_line(s * 8.0 * k, s * 16.0 * k, c, 3.0 * k)
 
 
 func _process(delta: float) -> void:
+	if not _setas_lista.is_empty():
+		for s in _setas_lista:
+			s["t"] -= delta
+		_setas_lista = _setas_lista.filter(func(s): return s["t"] > 0.0)
+		_setas.queue_redraw()
+	if _faixa_t > 0.0:
+		_faixa_t -= delta
+		_faixa_elim.scale = _faixa_elim.scale.lerp(Vector2.ONE, minf(1.0, delta * 14.0))
+		_faixa_elim.modulate.a = clampf(_faixa_t / 0.4, 0.0, 1.0)
+		if _faixa_t <= 0.0:
+			_faixa_elim.visible = false
 	if _marcador_t > 0.0:
 		_marcador_t -= delta
 		if _marcador_t <= 0.0:

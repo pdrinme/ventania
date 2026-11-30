@@ -803,3 +803,24 @@ Gameplay, rede (protocolo v12), hitboxes e regras não mudaram.
 - ✅ Som do Ônibus dos Ventos (`AudioEntrada`): motor turboélice e vento 3D presos ao ônibus com Doppler, cabine a bordo, buzina de aviso 3 s antes das portas, chiado + campainha ao abrir, buzina de última chamada, vento de altitude na queda livre/planador; fades e eventos uma vez por partida (quem entra no meio não ouve eventos velhos). Prévia: `docs/audio/previa_onibus_1.4.wav`.
 - ✅ Testes novos: `test_animacoes` (clipes em todos os trajes, estados pela velocidade, coice aditivo comparado com gêmeo, eliminação) e `test_audio_onibus` (fades, cabine, eventos, entrar no meio, silêncio no fim, Doppler).
 
+## v1.5.0 — redesign, fase 1: sensação de jogo
+
+Primeira fase do redesign (direção escolhida: cartum vibrante com contorno; a arte nova vem na fase 2).
+Protocolo 13 (nova flag de estado `F_SLIDING` e flag de acerto `HIT_SHIELD_BREAK`): cliente e servidor precisam ser da mesma versão.
+
+- ✅ Movimento: deslizar (agachar correndo, acelera ladeira abaixo, pulo com embalo), escalar bordas baixas no ar, "Correr sempre" no PC. A física continua a mesma no servidor e na predição (`Movement`), e o estado novo viaja nas flags.
+- ✅ Câmera: FOV de corrida/deslize, coice visual dos tiros, tremor no dano (desligável), afundar no pouso. A câmera ganhou um pivô dentro do SpringArm para o tremor não brigar com ele.
+- ✅ Combate: escudo quebrado (som + estilhaços), eliminação (som, X vermelho, faixa com contagem), setas de direção do dano (o servidor já mandava a origem; o cliente ignorava).
+- ✅ Sons novos (síntese original): `escudo_quebrou`, `eliminou`, `deslizar`.
+- ✅ Teste novo `test_deslizar`: entrada e fim do deslize, sem atalho de velocidade repetindo, ladeira, pulo com embalo, borda de 1,8 m escalada, parede de 4 m não, determinismo.
+- Base de desempenho para comparar as próximas fases (`bench_mapa`, render por software, 8 s por rota):
+
+| Perfil | Rota | FPS médio | 1% pior | Chamadas de desenho | Primitivas |
+|---|---|---|---|---|---|
+| Baixo | fora | 23,3 | 5,6 | 83 | 52 mil |
+| Baixo | dentro | 22,6 | 14,2 | 88 | 74 mil |
+| Médio | fora | 12,0 | 3,7 | 191 | 156 mil |
+| Médio | dentro | 10,2 | 6,9 | 223 | 218 mil |
+| Alto | fora | 4,4 | 3,4 | 332 | 347 mil |
+| Alto | dentro | 3,8 | 3,5 | 263 | 376 mil |
+

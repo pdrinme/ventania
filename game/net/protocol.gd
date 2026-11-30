@@ -4,7 +4,7 @@ extends RefCounted
 ## Cliente envia ENTRADAS (não posições); servidor envia SNAPSHOTS do estado.
 ## Ver ARCHITECTURE §4.
 
-const GAME_PROTOCOL := 12
+const GAME_PROTOCOL := 13
 const DEFAULT_PORT := 24800
 const TICK_RATE := 30            # simulação (Hz)
 const SNAPSHOT_EVERY := 2        # snapshot a cada N ticks (15 Hz)
@@ -92,6 +92,7 @@ const F_SPRINTING := 4
 const F_DEAD := 8
 const F_DUMMY := 16
 const F_AIMING := 32
+const F_SLIDING := 64         # deslizando (v13)
 
 # ação em andamento (EntityState.action): anima o personagem para todos
 const ACT_NONE := 0
@@ -470,6 +471,7 @@ static func unpack_shot(data: PackedByteArray) -> Dictionary:
 const HIT_HEAD := 1
 const HIT_SHIELD := 2
 const HIT_KILL := 4
+const HIT_SHIELD_BREAK := 8    # este acerto zerou o escudo do alvo (v13)
 
 
 static func pack_hit(alvo: int, dano: int, flags: int, pos: Vector3) -> PackedByteArray:

@@ -307,6 +307,37 @@ func destroy_piece(pos: Vector3, material: int) -> void:
 	melee_impacts -= 2
 
 
+var escudos_quebrados := 0         # testes/diagnóstico
+var _grad_escudo: Gradient
+
+
+## Escudo do alvo zerou: estilhaços azuis em volta do ponto do acerto.
+func shield_break(pos: Vector3) -> void:
+	escudos_quebrados += 1
+	if _grad_escudo == null:
+		_grad_escudo = Gradient.new()
+		_grad_escudo.set_color(0, Color("bfeaff"))
+		_grad_escudo.set_color(1, Color(0.25, 0.6, 1.0, 0.0))
+	var i := _prox_imp
+	_prox_imp = (_prox_imp + 1) % POOL_IMPACTO
+	var p := _impactos[i]
+	p.global_position = pos
+	p.direction = Vector3.UP
+	p.color_ramp = _grad_escudo
+	p.spread = 180.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 6.0
+	p.scale_amount_min = 1.0
+	p.scale_amount_max = 2.0
+	p.restart()
+	p.emitting = true
+	var f := _clarões[i]
+	f.global_position = pos
+	(f.mesh as QuadMesh).material.albedo_color = Color(0.55, 0.85, 1.0)
+	f.visible = true
+	_clarao_t[i] = 0.14
+
+
 func damage_number(pos: Vector3, dano: int, cabeca: bool, escudo: bool) -> void:
 	var i := _num_tempo.find(_num_tempo.min())
 	var l := _numeros[i]

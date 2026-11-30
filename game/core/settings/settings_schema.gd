@@ -30,10 +30,12 @@ const SPEC := {
 		"gamepad_sensitivity": {"type": "float", "min": 0.1, "max": 5.0, "step": 0.05, "default": 1.0, "pc_only": true},
 		"touch_sensitivity": {"type": "float", "min": 0.1, "max": 5.0, "step": 0.05, "default": 1.0, "mobile_only": true},
 		"invert_y": {"type": "bool", "default": false},
+		"auto_sprint": {"type": "bool", "default": true, "pc_only": true},
 		"bindings": {"type": "dict", "default": {}},
 	},
 	"interface": {
 		"ui_scale": {"type": "float", "min": 0.75, "max": 1.5, "step": 0.05, "default": 1.0},
+		"camera_shake": {"type": "bool", "default": true},
 		"touch_button_scale": {"type": "float", "min": 0.6, "max": 1.6, "step": 0.05, "default": 1.0, "mobile_only": true},
 	},
 	"network": {
@@ -50,8 +52,8 @@ const LABELS := {
 	"vsync": "Sincronização vertical", "window_mode": "Modo de janela", "show_fps": "Mostrar FPS",
 	"master": "Volume geral", "music": "Música", "sfx": "Efeitos", "ui": "Interface",
 	"mouse_sensitivity": "Sensibilidade do mouse", "gamepad_sensitivity": "Sensibilidade do controle",
-	"touch_sensitivity": "Sensibilidade do toque", "invert_y": "Inverter eixo vertical",
-	"ui_scale": "Escala da interface",
+	"touch_sensitivity": "Sensibilidade do toque", "invert_y": "Inverter eixo vertical", "auto_sprint": "Correr sempre",
+	"ui_scale": "Escala da interface", "camera_shake": "Tremor da câmera",
 	"server_url": "Meta-servidor (contas)", "player_name": "Seu nome", "game_server": "Servidor de partida",
 	"touch_button_scale": "Tamanho dos botões de toque",
 	"performance": "Baixo (desempenho)", "balanced": "Médio (equilibrado)", "quality": "Alto (qualidade)", "custom": "Personalizado",
