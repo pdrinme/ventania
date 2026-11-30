@@ -33,6 +33,9 @@ var hud: GameHud
 var combat_hud: CombatHud
 var touch: TouchControls
 var fx: CombatFx
+var explosivos: ExplosivosVisual
+var entregas: EntregasVisual
+var _entrega_t := 0.0
 var chests: ChestsClient
 var inventario: InventoryScreen
 var build: BuildClient
@@ -139,6 +142,11 @@ func _ready() -> void:
 	match_hud.watch.connect(_assistir)
 	fx = CombatFx.new()
 	add_child(fx)
+	explosivos = ExplosivosVisual.new()
+	add_child(explosivos)
+	entregas = EntregasVisual.new()
+	entregas.tick_agora = server_tick_now
+	add_child(entregas)
 	chests = ChestsClient.new()
 	add_child(chests)
 	tormenta = StormVisual.new()
@@ -176,6 +184,12 @@ func _ready() -> void:
 	client.chest_changed.connect(_on_chest)
 	client.inventory_result.connect(_on_inv_result)
 	client.melee_impact.connect(_on_melee)
+	client.grenade_thrown.connect(func(t): explosivos.throw(t))
+	client.explosion.connect(_on_explosao)
+	client.supply_drop.connect(func(d):
+		if not d["open"] and entregas.nearest(d["pos"], 0.1).is_empty() and server_tick_now() < d["land_tick"]:
+			hud.flash("Entrega aérea chegando! Siga o feixe de luz.", 3.0)
+		entregas.on_drop(d))
 	client.piece.connect(func(d): if build: build.on_piece(d))
 	client.piece_gone.connect(func(id, m): if build: build.on_gone(id, m))
 	client.pieces_hp.connect(func(l): if build: build.on_hp(l))
@@ -708,6 +722,14 @@ func _fim_do_tiro(origem: Vector3, d: Vector3, alcance: float) -> Dictionary:
 	return {"pos": origem + d * melhor, "jogador": jogador, "normal": normal}
 
 
+## Granada explodiu: efeito e tremor de câmera pela distância.
+func _on_explosao(b: Dictionary) -> void:
+	explosivos.boom(b)
+	if pawn:
+		var d := pawn.global_position.distance_to(b["pos"])
+		camera.shake(clampf(1.0 - d / 28.0, 0.0, 0.85))
+
+
 func _on_shot(sh: Dictionary) -> void:
 	var r: Dictionary = _remotos.get(sh["shooter"], {})
 	var origem: Vector3 = sh["origin"]
@@ -890,6 +912,13 @@ func _atualizar_aviso() -> void:
 				clampf(_bau_t / SEGURAR_BAU_S, 0.0, 1.0) if _bau_segurando == bau else 0.0, Color("ffc93c"))
 		return
 	_bau_segurando = -1
+	var ent := entregas.nearest(pos, Entregas.RAIO_ABRIR)
+	if not ent.is_empty():
+		_entrega_t = _entrega_t + get_process_delta_time() if segurando else 0.0
+		_balao(cam, (ent["pos"] as Vector3) + Vector3(0, 1.4, 0), tecla, "Abrir entrega aérea",
+				clampf(_entrega_t / Entregas.ABRIR_S, 0.0, 1.0) if segurando else 0.0, Color("ffd23c"))
+		return
+	_entrega_t = 0.0
 	var melhor: LootVisual = null
 	var dist := LootServer.PEGAR_DIST
 	for v: LootVisual in _loot.values():
@@ -1157,6 +1186,9 @@ func _atualizar_onibus(_delta: float) -> void:
 			visual.preparando = false
 			visual.transform = Transform3D.IDENTITY      # volta a seguir o personagem
 			camera.alvo = pawn
+		if q == Pawn.PLANADOR and _queda_antes == 0:
+			Audio.play_sfx("corrente_vento", -1.0)    # corrente de vento: lançado do chão
+			camera.shake(0.25)
 		if q == Pawn.PLANADOR and _queda_antes != Pawn.PLANADOR:
 			Audio.play_sfx("planador", -3.0)
 		camera.distancia_extra = 3.0
@@ -1250,6 +1282,8 @@ func _on_match(m: Dictionary) -> void:
 				hud.flash("Embarque! Salte do ônibus quando quiser.", 3.0)
 			Protocol.MATCH_ESPERA:
 				match_hud.eliminacoes = 0
+				entregas.clear()
+				explosivos.clear()
 				tormenta.clear()
 				_tormenta_antes = {}
 				onibus = null

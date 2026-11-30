@@ -53,6 +53,11 @@ static func is_consumable(id: String) -> bool:
 	return data()["consumiveis"].has(id)
 
 
+## Granada (consumível de arremesso, fase 3): ocupa espaço e empilha como os outros.
+static func is_throwable(id: String) -> bool:
+	return is_consumable(id) and bool(consumable(id).get("arremesso", false))
+
+
 static func is_tool_item(id: String) -> bool:
 	return data()["ferramentas"].has(id)
 

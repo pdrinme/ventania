@@ -94,6 +94,8 @@ var clientes := {}           # peer_id -> Cliente
 var loot: LootServer
 var combat: CombatServer
 var build: BuildServer
+var explosivos: Explosivos
+var entregas: Entregas
 var bonecos: Array = []      # [{"id", "pawn", "vit", "last_hit"}]
 var nav: NavGrade            # navegação dos bots (criada com o primeiro bot)
 var bot_raios := 0           # orçamento de raios de percepção dos bots neste tick
@@ -126,6 +128,8 @@ func _init(mundo: Mapa, semente_loot := 0, modo_partida := "treino", config_part
 	modo = modo_partida
 	combat = CombatServer.new(self)
 	build = BuildServer.new(self)
+	explosivos = Explosivos.new(self)
+	entregas = Entregas.new(self)
 	loot = LootServer.new(mundo, func(d): broadcast(d, true), semente_loot)
 	if modo == "br":
 		kit_inicial = false
@@ -213,6 +217,7 @@ func _physics_process(dt: float) -> void:
 	_expirar_desconectados()
 	combat.update_dummies()
 	loot.update(tick)
+	explosivos.update(dt)
 	build.update()
 	if partida:
 		partida.update()
@@ -404,6 +409,8 @@ func _estado_completo(de: int, c: Cliente) -> void:
 	for m in loot.full_state():
 		send_to(de, m, true)
 	for m in build.full_state():
+		send_to(de, m, true)
+	for m in entregas.full_state():
 		send_to(de, m, true)
 
 

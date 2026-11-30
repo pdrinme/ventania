@@ -8,6 +8,7 @@ const HEIGHT_STAND := 1.8
 const HEIGHT_CROUCH := 1.15
 const LAYER_WORLD := 1
 const LAYER_PAWN := 2
+const LAYER_VENTO := 4                # áreas das correntes de vento (fase 3)
 
 var entity_id := 0
 var yaw := 0.0

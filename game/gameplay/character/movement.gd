@@ -46,12 +46,24 @@ const PLANADOR_HORIZONTAL := 12.0
 const PLANADOR_ALTURA := 38.0          # abre sozinho abaixo desta altura sobre o chão
 const QUEDA_ACCEL := 12.0
 
+# correntes de vento (fase 3): entrar na coluna lança para o alto já planando
+const CORRENTE_RAIO := 1.8
+const CORRENTE_ALTURA := 5.0           # altura da área no chão (quem passa planando baixo pega de novo)
+const CORRENTE_VY := 24.0              # m/s para cima (sobe ~16 m antes de descer planando)
+
 
 ## Simula um passo. Modifica pawn.velocity, posição (move_and_slide) e agachamento.
 static func step(pawn: Pawn, cmd: Protocol.InputCmd, dt: float) -> void:
 	pawn.yaw = cmd.yaw
 	if pawn.queda == Pawn.NO_ONIBUS:
 		return                              # a posição vem do ônibus (servidor)
+	if pawn.queda == 0 and in_wind_current(pawn):
+		pawn.queda = Pawn.PLANADOR
+		pawn.velocity.y = CORRENTE_VY
+		pawn.grounded = false
+		pawn.sliding = false
+		if pawn.crouched and pawn.can_stand():
+			pawn.set_crouched(false)
 	if pawn.queda != 0:
 		_queda(pawn, cmd, dt)
 		return
@@ -182,6 +194,18 @@ static func _borda_a_frente(pawn: Pawn, yaw: float) -> bool:
 ## rápido e controla menos para os lados. A animação vem da velocidade (rede).
 static func diving(queda: int, cmd: Protocol.InputCmd) -> bool:
 	return queda == Pawn.QUEDA_LIVRE and cmd.pitch < MERGULHO_PITCH and cmd.move.y > 0.3
+
+
+## Dentro de uma corrente de vento (área do mapa na camada LAYER_VENTO).
+static func in_wind_current(pawn: Pawn) -> bool:
+	if not pawn.is_inside_tree():
+		return false
+	var q := PhysicsPointQueryParameters3D.new()
+	q.position = pawn.global_position + Vector3(0, 0.6, 0)
+	q.collision_mask = Pawn.LAYER_VENTO
+	q.collide_with_areas = true
+	q.collide_with_bodies = false
+	return not pawn.get_world_3d().direct_space_state.intersect_point(q, 1).is_empty()
 
 
 static func _queda(pawn: Pawn, cmd: Protocol.InputCmd, dt: float) -> void:

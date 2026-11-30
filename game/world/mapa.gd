@@ -82,3 +82,28 @@ func region_at(_x: float, _z: float) -> Dictionary:
 ## Viram peças destrutíveis do sistema de construção, com ids 1..N nesta ordem.
 func building_pieces() -> Array:
 	return []
+
+
+## Correntes de vento (fase 3): colunas que lançam quem entra para o alto, já com o
+## planador aberto. Lista de posições no chão (Vector3). O mapa cria as áreas
+## (Pawn.LAYER_VENTO) nos dois lados, então a predição do cliente vê o mesmo.
+func wind_currents() -> Array:
+	return []
+
+
+## Cria as áreas das correntes (chamar no _ready do mapa).
+func _criar_areas_corrente() -> void:
+	for pos: Vector3 in wind_currents():
+		var a := Area3D.new()
+		a.collision_layer = Pawn.LAYER_VENTO
+		a.collision_mask = 0
+		a.monitoring = false
+		var cs := CollisionShape3D.new()
+		var cil := CylinderShape3D.new()
+		cil.radius = Movement.CORRENTE_RAIO
+		cil.height = Movement.CORRENTE_ALTURA
+		cs.shape = cil
+		a.add_child(cs)
+		a.position = pos + Vector3(0, Movement.CORRENTE_ALTURA / 2.0 - 0.3, 0)
+		add_child(a)
+

@@ -5,10 +5,13 @@
   kit_cura_01         maleta com coração coral (+vida grande)
   celula_escudo_p_01  cápsula azul pequena (+escudo pequeno)
   celula_escudo_g_01  cilindro azul grande (+escudo grande)
+  estouro_01          granada Estouro (fase 3)
+  entrega_aerea_01    caixote da entrega aérea com balão (fase 3)
 
 Uso: python tools/assets/kit/blender/gerar_itens.py [id ...]
 """
 
+import math
 import os
 import sys
 
@@ -75,7 +78,6 @@ def _celula(nome, r, h, faixa):
         k.esfera("bolha", r * 0.16, (r * 0.35, -r * 0.5, h * 0.6), "branco", segmentos=6, aneis=4),
     ]
     for a in range(3):
-        import math
         ang = a * math.tau / 3
         p.append(k.caixa("haste", (0.012, 0.012, h), (math.cos(ang) * r * 1.02, math.sin(ang) * r * 1.02, h / 2 + 0.02), "metal_escuro"))
     if faixa:
@@ -94,7 +96,51 @@ def celula_escudo_g_01():
     k.marcador("mao", (0, 0, 0.16), pai=o)   # onde a mão segura
 
 
-GERADORES = {f.__name__: f for f in (municao_01, curativo_01, kit_cura_01, celula_escudo_p_01, celula_escudo_g_01)}
+def estouro_01():
+    """Granada Estouro (fase 3): bola teal com cinta amarela e o redemoinho de vento
+    do jogo, tampa de metal com alavanca e argola."""
+    p = [
+        k.esfera("bola", 0.075, (0, 0, 0.08), "teal", segmentos=14, aneis=10),
+        k.cilindro("cinta", 0.077, 0.03, (0, 0, 0.08), "amarelo_sol", lados=14),
+        k.toro("redemoinho", 0.035, 0.008, (0, -0.07, 0.1), "branco", rot=(90, 0, 0), seg=10, seg_menor=3),
+        k.esfera("olho_redemoinho", 0.012, (0, -0.077, 0.1), "branco", segmentos=6, aneis=4),
+        k.cilindro("tampa", 0.035, 0.04, (0, 0, 0.165), "metal_escuro", lados=10),
+        k.caixa("alavanca", (0.02, 0.03, 0.1), (0.035, 0, 0.13), "metal_claro", bevel=0.006, rot=(0, -18, 0)),
+        k.toro("argola", 0.022, 0.006, (-0.04, 0, 0.18), "amarelo_sol", rot=(0, 90, 0), seg=10, seg_menor=3),
+    ]
+    o = k.unir(p, "estouro_01")
+    k.marcador("mao", (0, 0, 0.08), pai=o)   # onde a mão segura
+
+
+def entrega_aerea_01():
+    """Entrega aérea (fase 3): caixote de suprimentos com faixas de vento, preso a um
+    balão listrado por quatro cordas. O balão é a parte "balao" (o jogo esconde ao pousar)."""
+    p = [
+        k.caixa("caixote", (0.9, 0.9, 0.7), (0, 0, 0.35), "azul_tormenta", bevel=0.06),
+        k.caixa("faixa_x", (0.92, 0.2, 0.72), (0, 0, 0.35), "amarelo_sol", bevel=0.03),
+        k.caixa("faixa_y", (0.2, 0.92, 0.72), (0, 0, 0.35), "amarelo_sol", bevel=0.03),
+        k.caixa("tampa", (0.94, 0.94, 0.08), (0, 0, 0.72), "teal", bevel=0.03),
+        k.cilindro("emblema", 0.16, 0.02, (0, -0.465, 0.38), "branco", lados=16, rot=(90, 0, 0)),
+        k.toro("emblema_vento", 0.09, 0.02, (0, -0.48, 0.38), "teal", rot=(90, 0, 0), seg=14, seg_menor=4),
+    ]
+    for sx in (1, -1):
+        for sy in (1, -1):
+            p.append(k.esfera("canto", 0.07, (sx * 0.44, sy * 0.44, 0.74), "metal_claro", segmentos=6, aneis=4))
+    k.unir(p, "entrega_aerea_01")
+    b = [k.esfera("balao", 0.9, (0, 0, 3.2), "coral", escala=(1, 1, 1.15), segmentos=12, aneis=8)]
+    for i in range(4):
+        a = math.radians(i * 90 + 45)
+        b.append(k.cilindro("gomo", 0.905, 0.18, (0, 0, 3.2), "branco" if i % 2 else "amarelo_sol", lados=12,
+                            rot=(0, 90, i * 45)))
+        th = math.degrees(math.atan2(0.2, 1.44))
+        b.append(k.cilindro("corda", 0.012, 1.46, (math.cos(a) * 0.32, math.sin(a) * 0.32, 1.48), "madeira_clara",
+                            lados=4, rot=(th * math.sin(a), -th * math.cos(a), 0)))
+    b.append(k.cilindro("boca_balao", 0.25, 0.12, (0, 0, 2.2), "madeira_media", lados=12))
+    k.unir(b, "balao")
+
+
+GERADORES = {f.__name__: f for f in (municao_01, curativo_01, kit_cura_01, celula_escudo_p_01, celula_escudo_g_01,
+                                     estouro_01, entrega_aerea_01)}
 
 
 def main():

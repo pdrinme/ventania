@@ -1665,6 +1665,38 @@
       "referencias": [],
       "notas": "Marco; coleta: pedra",
       "atualizado_em": "2026-11-23"
+    },
+    {
+      "id": "estouro_01",
+      "nome": "Granada Estouro",
+      "categoria": "baus_coletaveis",
+      "origem": "original",
+      "autor": "Projeto Ventania",
+      "licenca": "Original",
+      "url_origem": "",
+      "atribuicao": "",
+      "arquivo_fonte": "assets_src/baus_coletaveis/estouro_01.blend",
+      "arquivo_exportado": "game/assets/baus_coletaveis/estouro_01.glb",
+      "estado": "importado",
+      "referencias": [],
+      "notas": "Fase 3: granada de arremesso",
+      "atualizado_em": "2026-11-30"
+    },
+    {
+      "id": "entrega_aerea_01",
+      "nome": "Entrega aérea",
+      "categoria": "baus_coletaveis",
+      "origem": "original",
+      "autor": "Projeto Ventania",
+      "licenca": "Original",
+      "url_origem": "",
+      "atribuicao": "",
+      "arquivo_fonte": "assets_src/baus_coletaveis/entrega_aerea_01.blend",
+      "arquivo_exportado": "game/assets/baus_coletaveis/entrega_aerea_01.glb",
+      "estado": "importado",
+      "referencias": [],
+      "notas": "Fase 3: caixote de suprimentos com balão",
+      "atualizado_em": "2026-11-30"
     }
   ]
 }
