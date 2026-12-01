@@ -23,7 +23,19 @@ const REACOES := [["equipar", "reacao_equipar", 0.04, 0.1], ["recarga", "reacao_
 		["tiro", "reacao_tiro", 0.0, 0.06]]
 const OSSOS_TRONCO := ["Spine", "Chest", "Neck", "Head", "LeftShoulder", "RightShoulder"]
 
+## LOD de animação (fase 4, otimização): perto da câmera o personagem anima a cada
+## quadro; longe ou fora da tela, a cada N quadros (com o tempo acumulado, então a
+## animação não fica lenta, só com menos "fotos"). Sem câmera (testes), sempre cheio.
+const LOD_PERTO := 28.0           # m: até aqui, todo quadro
+const LOD_MEDIO := 60.0           # m: até aqui, 1 a cada 2; depois, 1 a cada 4
+const LOD_FORA_DA_TELA := 8       # quadros entre atualizações fora da câmera
+static var _lod_semente := 0
+
 var _modelo: Node3D
+var _lod_acc := 0.0
+var _lod_quadro := 0
+var _lod_passo := 1
+var _sem_contorno := false
 var _sk: Skeleton3D
 var _ap: AnimationPlayer
 var _tree: AnimationTree
@@ -193,6 +205,12 @@ func _montar_arvore() -> void:
 	_tree.anim_player = _tree.get_path_to(_ap)
 	_tree.tree_root = bt
 	_tree.active = true
+	# avançados à mão no _process (LOD de animação)
+	_tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_sk.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	# espalha os personagens entre os quadros (não atualizam todos juntos)
+	_lod_semente += 1
+	_lod_quadro = _lod_semente % 4
 	for r in REACOES:
 		if _ap.has_animation(r[1]):
 			_tree.set("parameters/%s_vel/scale" % r[0], 1.0)
@@ -324,6 +342,8 @@ func _trocar_modelo(indice: int) -> void:
 	if not caminho.is_empty():
 		rig.item_node = (load(caminho) as PackedScene).instantiate() as Node3D
 		ArteContorno.apply_fine(rig.item_node)
+		if _sem_contorno:
+			ArteContorno.set_far(rig.item_node, true)
 		rig.holder.add_child(rig.item_node)
 		_cano = rig.item_node.find_child("muzzle", true, false) as Node3D
 	rig.equip = 0.0
@@ -408,6 +428,11 @@ func update_state(velocidade: Vector3, flags: int, yaw: float) -> void:
 func _process(delta: float) -> void:
 	if _tree == null:
 		return
+	# escondido (no ônibus, eliminado): não anima nada (fase 4)
+	if not visible:
+		_lod_quadro = _lod_passo
+		_lod_acc = 0.0
+		return
 	var h := Vector2(_vel.x, _vel.z).length()
 	var flags_chao := _flags & Protocol.F_ON_FLOOR != 0
 	if not flags_chao:
@@ -451,6 +476,40 @@ func _process(delta: float) -> void:
 	_entrada(delta)
 	if fx:
 		fx.velocidade = Basis(Vector3.UP, rotation.y).inverse() * _vel
+	_lod_acc += delta
+	_lod_quadro += 1
+	if _lod_quadro >= _lod_passo:
+		_tree.advance(_lod_acc)
+		_sk.advance(_lod_acc)
+		_lod_acc = 0.0
+		_lod_quadro = 0
+		_atualizar_lod()
+
+
+## Escolhe de quantos em quantos quadros animar e se o contorno ainda vale a pena.
+func _atualizar_lod() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		_lod_passo = 1
+		return
+	var centro := global_position + Vector3(0, 1.0, 0)
+	var d := cam.global_position.distance_to(centro)
+	if d > LOD_PERTO and not cam.is_position_in_frustum(centro):
+		_lod_passo = LOD_FORA_DA_TELA
+	elif d <= LOD_PERTO:
+		_lod_passo = 1
+	else:
+		_lod_passo = 2 if d <= LOD_MEDIO else 4
+	# histerese de 5 m para não piscar na fronteira
+	var longe := d > ArteContorno.alcance_personagem + (-5.0 if _sem_contorno else 5.0)
+	if longe != _sem_contorno and ArteContorno.mode() != "off":
+		_sem_contorno = longe
+		ArteContorno.set_far(_modelo, longe)
+		ArteContorno.set_far(rig.item_node, longe)
+
+
+func animation_lod_step() -> int:
+	return _lod_passo
 
 
 ## Giro no lugar: parado no chão, o tronco (e a arma) segue a mira na hora e as

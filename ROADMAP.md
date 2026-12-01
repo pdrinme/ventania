@@ -875,3 +875,25 @@ Rede: protocolo 14 (S_THROW, S_BOOM, S_DROP; índice da picareta mudou com o ite
 - ⬜ Reanimação de aliado: depende de equipes (fase 5).
 - ⬜ Bots ainda não arremessam granadas nem procuram entregas aéreas.
 
+
+## v1.9.0 — redesign, fase 4: otimização para Android
+
+Medido no mesmo PC, renderização por software (os números só servem para comparar). O que mais pesava: os personagens (metade das primitivas com 12 na tela, `tests/perf/raio_x.gd`) e, no celular, a resolução fixa.
+
+- ✅ **LOD de animação** (`PawnVisual`): a AnimationTree e os modificadores do esqueleto são avançados à mão; até 28 m todo quadro, até 60 m 1 a cada 2, depois 1 a cada 4, fora da tela 1 a cada 8 (com o tempo acumulado: a animação não fica lenta). Os personagens se revezam entre os quadros. Escondidos (ônibus, eliminados) não animam. CPU da AnimationTree com 24 personagens espalhados: 116 → 49 ms em 240 quadros (−58%, `perf_visual.gd -- 24 partida`).
+- ✅ **Contorno só onde se vê**: personagem e o que ele segura trocam para o material sem contorno além de 35 m (detalhes baixos), 60 m (médios) ou 90 m (altos), com folga de 5 m para não piscar (`ArteContorno.set_far`).
+- ✅ **Resolução dinâmica no celular** (`core/settings/escala_dinamica.gd`, opção "Resolução dinâmica", ligada por padrão): quando o aparelho não segura o limite de FPS, a resolução 3D desce 5% por segundo até 50%; com folga, volta a subir até a "Resolução 3D" escolhida (cada tentativa que falha espera o dobro). O HUD fica sempre nítido.
+- ✅ Ferramentas novas: `tests/perf/raio_x.gd` (custo por categoria), `tests/perf/perf_partida.gd` (CPU do cliente numa partida com bots; `--scripts` mede cada script), `bench_mapa.gd -- 8 espalhados` (24 personagens espalhados, como numa partida).
+
+Bench `espalhados` (8 s por rota):
+
+| Perfil / rota | FPS antes → depois | Chamadas de desenho | Primitivas |
+|---|---|---|---|
+| Desempenho, fora | 24,1 → 25,3 | 101 → 92 | 39,3k → 38,8k |
+| Desempenho, dentro | 23,1 → 25,1 | 103 → 93 | 57,9k → 53,8k |
+| Equilibrado, fora | 11,5 → 12,0 | 263 → 256 | 111,8k → 110,8k |
+| Equilibrado, dentro | 8,6 → 9,2 | 328 → 323 | 210,3k → 212,4k |
+
+O bench antigo (12 personagens todos perto, na frente da câmera) não muda, como esperado: o ganho vem de quem está longe ou fora da tela. A resolução dinâmica não aparece aqui (sem GPU o gargalo é a CPU); num celular de verdade é o que mais segura o FPS.
+- ✅ Print: `docs/art/fase4_1.9.0.jpg`.
+- ⬜ Medir num Android de verdade (FPS, temperatura e bateria em 10 min de partida).
