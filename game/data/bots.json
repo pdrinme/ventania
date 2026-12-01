@@ -1,5 +1,5 @@
 {
-  "_doc": "Bots (Etapa 6; revisão da IA). O servidor preenche a partida BR até 'preencher_ate' jogadores. Cada bot é um jogador do servidor (mesmas regras, entradas e física dos humanos). A dificuldade muda a QUALIDADE DAS DECISÕES, não só a mira: decisao_hz = reavaliações por segundo; reacao_s = tempo entre ver e atirar; erro_mira_graus = desvio com a mira assentada; mira_assenta_s = tempo de visada até o erro cair (começa 3x maior); alcance_visao_m e campo_visao_graus = percepção (com raio de visibilidade); memoria_s = quanto tempo lembra da última posição vista; investiga = chance de ir ver de onde veio um tiro ouvido; engaja_m = distância para partir para o combate; usa_cobertura = chance de buscar cobertura sob fogo/recarregando; cobertura_vida = só busca cobertura abaixo desta vida+escudo; recua_vida = recua em desvantagem abaixo disso; atira_andando = revida enquanto se move; rajada_ticks/pausa_ticks = controle de disparo nas automáticas; explora_predios = chance de explorar cômodos em vez de pontos ao acaso; cura_abaixo = vida+escudo para curar; constroi = levanta parede ao levar tiro; coleta = usa a picareta. Nomes: sorteados de data/nomes_jogadores.txt (a dificuldade não aparece no nome).",
+  "_doc": "Bots (Etapa 6; revisão da IA). O servidor preenche a partida BR até 'preencher_ate' jogadores. Cada bot é um jogador do servidor (mesmas regras, entradas e física dos humanos). A dificuldade muda a QUALIDADE DAS DECISÕES, não só a mira: decisao_hz = reavaliações por segundo; reacao_s = tempo entre ver e atirar; erro_mira_graus = desvio com a mira assentada; mira_assenta_s = tempo de visada até o erro cair (começa 3x maior); alcance_visao_m e campo_visao_graus = percepção (com raio de visibilidade); memoria_s = quanto tempo lembra da última posição vista; investiga = chance de ir ver de onde veio um tiro ouvido; engaja_m = distância para partir para o combate; usa_cobertura = chance de buscar cobertura sob fogo/recarregando; cobertura_vida = só busca cobertura abaixo desta vida+escudo; recua_vida = recua em desvantagem abaixo disso; atira_andando = revida enquanto se move; rajada_ticks/pausa_ticks = controle de disparo nas automáticas; explora_predios = chance de explorar cômodos em vez de pontos ao acaso; cura_abaixo = vida+escudo para curar; constroi = levanta parede ao levar tiro; coleta = usa a picareta; granadas = chance de arremessar uma granada no inimigo escondido ou parado (a cada 2,5 a 4 s de combate, a 7..20 m). Nomes: sorteados de data/nomes_jogadores.txt (a dificuldade não aparece no nome).",
   "preencher_ate": 16,
   "decisao_hz": 5,
   "decisao_longe_hz": 1,
@@ -8,6 +8,7 @@
   "audicao_tiro_m": 70,
   "dificuldades": {
     "facil": {
+      "granadas": 0.15,
       "nome": "Fácil",
       "reacao_s": 0.9,
       "erro_mira_graus": 6.0,
@@ -32,6 +33,7 @@
       "explora_predios": 0.4
     },
     "medio": {
+      "granadas": 0.35,
       "nome": "Médio",
       "reacao_s": 0.55,
       "erro_mira_graus": 3.2,
@@ -56,6 +58,7 @@
       "explora_predios": 0.7
     },
     "dificil": {
+      "granadas": 0.6,
       "nome": "Difícil",
       "reacao_s": 0.3,
       "erro_mira_graus": 1.6,
