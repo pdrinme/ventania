@@ -55,7 +55,7 @@ func _process(delta: float) -> void:
 
 func _enviar(s: GameServer) -> void:
 	_ocupado[s] = true
-	var corpo := {"port": s.porta, "mode": "br" if s.partida else "treino",
+	var corpo := {"port": s.porta, "mode": mode_of(s),
 			"state": _estado(s), "humans": s.humanos(), "max": s.max_jogadores, "accounts": s.accounts()}
 	if not anunciar.is_empty():
 		corpo["host"] = anunciar
@@ -85,6 +85,13 @@ func _enviar(s: GameServer) -> void:
 		s.reservas_pendentes = int(d.get("pending", 0))
 		if d.get("start", false):
 			s.forcar_inicio = true
+
+
+## Modo que a sala anuncia ao meta-servidor: o tamanho da equipe decide o modo do BR.
+static func mode_of(s: GameServer) -> String:
+	if s.partida == null:
+		return "treino"
+	return {2: "br_duplas", 4: "br_quartetos"}.get(s.partida.team_size(), "br")
 
 
 static func _estado(s: GameServer) -> String:

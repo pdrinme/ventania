@@ -69,6 +69,23 @@ func team_size() -> int:
 	return Equipes.valid_size(int(config.get("equipe", 1)))
 
 
+## Agrupa os jogadores pelo grupo do lobby (ticket), na ordem dada. Quem não
+## tem grupo (bots, entrada direta, partida local) forma um grupo de 1. Sem
+## nenhum grupo (partida local), humanos ficam juntos como antes.
+static func grupos_de(ordem: Array) -> Array:
+	var r: Array = []
+	var por_grupo := {}
+	for c in ordem:
+		if c.grupo.is_empty():
+			r.append([c.id])
+		elif por_grupo.has(c.grupo):
+			por_grupo[c.grupo].append(c.id)
+		else:
+			por_grupo[c.grupo] = [c.id]
+			r.append(por_grupo[c.grupo])
+	return r
+
+
 ## Lados (equipes, ou jogadores solo) com alguém vivo -> quantos vivos.
 func alive_sides() -> Dictionary:
 	var r := {}
@@ -188,9 +205,9 @@ func _iniciar() -> void:
 	saltaram = 0
 	ejetados = 0
 	_preencher_bots()
-	# equipes: humanos primeiro (juntos), bots completam
+	# equipes: humanos primeiro, cada grupo do lobby junto; bots completam
 	var ordem := jogadores().filter(func(c): return c.bot == null) + jogadores().filter(func(c): return c.bot != null)
-	var eq := Equipes.distribute(ordem.map(func(c): return c.id), team_size())
+	var eq := Equipes.distribute_groups(grupos_de(ordem), team_size())
 	for c: GameServer.Cliente in ordem:
 		c.equipe = eq[c.id]
 		c.derrubado = false

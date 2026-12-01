@@ -8,6 +8,8 @@ extends SceneTree
 ## outro grupo entra pelo código, o dono manda começar.
 ## Etapa 9: no fim da partida, o servidor envia o relatório e o meta-servidor
 ## aplica o XP (evento "progress", perfil e histórico).
+## Fila por modo (v1.13.0): a sala 1 é de duplas e a 2 é solo (--equipes=2,1). O
+## grupo de 2 não entra no solo; em duplas, Ana e Bia ficam na mesma equipe.
 ## Uso: godot --headless --path game -s res://tests/integration/test_lobby.gd -- <url_meta>
 
 var falhas := 0
@@ -30,6 +32,7 @@ class Jogador:
 	var nomes := {}
 	var trajes := {}
 	var partida := {}
+	var equipes := {}
 
 	func _ready() -> void:
 		add_child(api)
@@ -65,6 +68,7 @@ class Jogador:
 		client.player_info.connect(func(id, n): nomes[id] = n)
 		client.player_outfit.connect(func(id, c): trajes[id] = c)
 		client.match_state.connect(func(x): partida = x)
+		client.player_team.connect(func(id, t): equipes[id] = t)
 		client.connect_to("127.0.0.1", int(m["port"]), "NomeQualquer")
 
 	func _physics_process(_dt: float) -> void:
@@ -114,6 +118,14 @@ func _init() -> void:
 	# inventário: a Ana veste a Recruta Brisa (presente de todas as contas)
 	r = await a.chamar(HTTPClient.METHOD_POST, "/v1/loadout", {"slot": "traje", "item": "traje_brisa"})
 	_checar(r["ok"] and r["data"]["equipped"]["traje"] == "traje_brisa", "Ana equipou a Recruta Brisa")
+	var modos := salas.map(func(x): return x["mode"])
+	modos.sort()
+	_checar(modos == ["br", "br_duplas"], "salas anunciam o modo (%s)" % str(modos))
+	# fila por modo: o grupo de 2 não cabe no solo
+	r = await a.chamar(HTTPClient.METHOD_POST, "/v1/match/queue", {})
+	_checar(not r["ok"] and r["status"] == 409, "grupo de 2 não entra na fila solo (%s)" % r.get("error", ""))
+	r = await a.chamar(HTTPClient.METHOD_POST, "/v1/party/mode", {"mode": "br_duplas"})
+	_checar(r["ok"] and r["data"]["mode"] == "br_duplas", "a líder escolheu duplas")
 	# fila -> partida encontrada
 	r = await a.chamar(HTTPClient.METHOD_POST, "/v1/match/queue", {})
 	var ma := await a.puxar("match_found")
@@ -158,6 +170,9 @@ func _init() -> void:
 			break
 	_checar(a.partida.get("estado", 0) in [Protocol.MATCH_ONIBUS, Protocol.MATCH_JOGO], "a partida começou (estado %s)" % str(a.partida.get("estado")))
 	_checar(int(a.partida.get("total", 0)) >= 8, "bots completaram a partida (%s jogadores)" % str(a.partida.get("total")))
+	_checar(int(a.partida.get("equipe", 0)) == 2, "a sala é de duplas")
+	var ea := int(a.equipes.get(a.client.my_id, 0))
+	_checar(ea != 0 and ea == int(a.equipes.get(b.client.my_id, -1)), "Ana e Bia ficaram na mesma dupla (equipe %d)" % ea)
 	var amigos: Array = (await b.chamar(HTTPClient.METHOD_GET, "/v1/friends"))["data"]["friends"]
 	_checar(amigos.size() == 1 and amigos[0]["status"] == "partida", "presença: Ana aparece \"em partida\" para a Bia")
 
@@ -175,7 +190,7 @@ func _init() -> void:
 	var mc := await c.puxar("match_found")
 	r = await d.chamar(HTTPClient.METHOD_POST, "/v1/rooms/join", {"code": codigo.to_lower()})
 	var md := await d.puxar("match_found")
-	_checar(r["ok"] and not md.is_empty() and md["port"] == mc["port"] and md["port"] != ma["port"], "Duda entrou pelo código na mesma sala privada (porta %d)" % int(md.get("port", 0)))
+	_checar(r["ok"] and not md.is_empty() and md["port"] == mc["port"] and md["port"] != ma["port"] and md["mode"] == "br", "Duda entrou pelo código na mesma sala privada (porta %d)" % int(md.get("port", 0)))
 	c.entrar(mc)
 	d.entrar(md)
 	for i in 300:

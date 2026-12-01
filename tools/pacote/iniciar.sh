@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Ventania — inicia o servidor completo: meta-servidor (contas, lobby, passe, loja)
 # + servidor de partida (salas com bots). Precisa do Python 3.11+ instalado.
-# Opções por variável de ambiente: SALAS=2 BOTS=16 PORTA=24800 PORTA_META=8080 EXTRA="..."
+# Opções por variável de ambiente: SALAS=3 EQUIPES=1,2,4 BOTS=16 PORTA=24800 PORTA_META=8080 EXTRA="..."
 cd "$(dirname "$0")"
-SALAS=${SALAS:-2}; BOTS=${BOTS:-16}; PORTA=${PORTA:-24800}; PORTA_META=${PORTA_META:-8080}
+SALAS=${SALAS:-3}; EQUIPES=${EQUIPES:-1,2,4}; BOTS=${BOTS:-16}; PORTA=${PORTA:-24800}; PORTA_META=${PORTA_META:-8080}
 command -v python3 >/dev/null || { echo "ERRO: instale o Python 3.11 ou mais novo (python3)."; exit 1; }
 mkdir -p dados logs
 [ -s dados/segredo.txt ] || python3 -c "import secrets; print(secrets.token_urlsafe(24))" > dados/segredo.txt
@@ -17,7 +17,7 @@ for i in $(seq 1 50); do grep -q "ouvindo" logs/meta.log 2>/dev/null && break; s
 if ! grep -q "ouvindo" logs/meta.log; then echo "ERRO: o meta-servidor não subiu. Veja logs/meta.log"; exit 1; fi
 chmod +x ./ventania_servidor.x86_64 2>/dev/null
 # shellcheck disable=SC2086
-./ventania_servidor.x86_64 --headless -- --servidor --salas="$SALAS" --bots="$BOTS" --porta="$PORTA" \
+./ventania_servidor.x86_64 --headless -- --servidor --salas="$SALAS" --equipes="$EQUIPES" --bots="$BOTS" --porta="$PORTA" \
   --meta="http://127.0.0.1:$PORTA_META" --segredo="$SEGREDO" --relatorio=60 $EXTRA > logs/partida.log 2>&1 &
 echo $! > logs/partida.pid
 for i in $(seq 1 150); do grep -q "servidor dedicado pronto" logs/partida.log 2>/dev/null && break; sleep 0.2; done

@@ -61,6 +61,7 @@ class Cliente:
 	var sangrar_acc := 0
 	var token := 0                  # ficha de sessão (reconexão)
 	var conta := 0                  # conta do meta-servidor (ticket); 0 = sem conta
+	var grupo := ""                 # grupo do lobby (ticket): fica na mesma equipe; vazio = sozinho
 	var traje := ""                 # cosméticos equipados (do ticket; sem ticket = padrão). Só aparência.
 	var picareta := ""
 	var planador := ""
@@ -285,6 +286,7 @@ func _receber(de: int, dados: PackedByteArray) -> bool:
 				return true
 			var nome := _limpar_nome(h["name"])
 			var conta := 0
+			var grupo := ""
 			var cos := cosmeticos_sem_ticket.duplicate()
 			if not segredo_tickets.is_empty() and (ticket_obrigatorio or not h["ticket"].is_empty()):
 				var t := Ticket.verify(segredo_tickets, h["ticket"], porta)
@@ -293,6 +295,7 @@ func _receber(de: int, dados: PackedByteArray) -> bool:
 					_desligar(de)
 					return true
 				conta = int(t["acc"])
+				grupo = str(t.get("grp", ""))
 				nome = _limpar_nome(str(t["name"]))
 				cos = {"traje": str(t.get("traje", "")), "picareta": str(t.get("pic", "")), "planador": str(t.get("plan", ""))}
 				if t.get("priv", false):
@@ -316,6 +319,7 @@ func _receber(de: int, dados: PackedByteArray) -> bool:
 			_entrar(de, nome, cos)
 			if clientes.has(de):
 				clientes[de].conta = conta
+				clientes[de].grupo = grupo
 		Protocol.C_INPUT:
 			if c == null or c.pawn == null:
 				return false

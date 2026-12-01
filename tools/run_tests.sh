@@ -143,7 +143,7 @@ PORTA_META=$(python3 -c "import socket; s=socket.socket(); s.bind(('127.0.0.1',0
 PORTA=$(python3 -c "import socket; s=socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()")
 (cd backend && VENTANIA_DB="$TMPDB/meta.sqlite3" VENTANIA_SEGREDO="segredo-dos-testes" exec python3 -m meta_server --host 127.0.0.1 --port "$PORTA_META") >"$TMPDB/meta.log" 2>&1 &
 PIDM=$!
-"$GODOT" --headless --path game -- --servidor --modo=br --salas=2 --porta="$PORTA" --config=res://tests/integration/partida_rapida.json --min-jogadores=2 --bots=8 --meta="http://127.0.0.1:$PORTA_META" --segredo="segredo-dos-testes" >"$TMPDB/srv.log" 2>&1 &
+"$GODOT" --headless --path game -- --servidor --modo=br --salas=2 --equipes=2,1 --porta="$PORTA" --config=res://tests/integration/partida_rapida.json --min-jogadores=2 --bots=8 --meta="http://127.0.0.1:$PORTA_META" --segredo="segredo-dos-testes" >"$TMPDB/srv.log" 2>&1 &
 PIDS=$!
 for i in $(seq 1 150); do grep -q "servidor dedicado pronto" "$TMPDB/srv.log" 2>/dev/null && break; sleep 0.1; done
 FILTRO="LOBBY|FALHOU"

@@ -15,6 +15,8 @@ extends Node
 ##   --segredo=TEXTO        segredo compartilhado com o meta-servidor (aparece no log dele)
 ##   --anunciar=IP          endereço que os jogadores usam para chegar aqui (padrão: o meta descobre)
 ##   --aceitar-sem-conta    com --meta, aceita também quem entra direto pelo endereço
+##   --equipe=1|2|4         tamanho da equipe em todas as salas (1 solo, 2 duplas, 4 quartetos)
+##   --equipes=1,2,4        tamanho da equipe por sala, em rodízio (sala 1 solo, 2 duplas, 3 quartetos…)
 
 const SALAS_MAX := 8
 
@@ -33,6 +35,7 @@ func _ready() -> void:
 	var segredo := ""
 	var anunciar := ""
 	var sem_conta := false
+	var equipes: Array[int] = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--meta="):
 			meta = a.trim_prefix("--meta=")
@@ -62,6 +65,8 @@ func _ready() -> void:
 			cfg["min_jogadores"] = int(a.trim_prefix("--min-jogadores="))
 		elif a.begins_with("--equipe="):
 			cfg["equipe"] = Equipes.valid_size(int(a.trim_prefix("--equipe=")))     # fase 5: 1, 2 ou 4
+		elif a.begins_with("--equipes="):
+			equipes = parse_team_sizes(a.trim_prefix("--equipes="))
 	var portas := []
 	for i in n_salas:
 		portas.append(porta + i)
@@ -76,7 +81,10 @@ func _ready() -> void:
 		var mundo := Mapa.create(IlhaVentania.NOME if modo == "br" else CampoTreino.NOME)
 		mundo.com_ambiente = false
 		vp.add_child(mundo)
-		var s := GameServer.new(mundo, 0, modo, cfg.duplicate(true))
+		var cfg_sala := cfg.duplicate(true)
+		if not equipes.is_empty():
+			cfg_sala["equipe"] = equipes[i % equipes.size()]
+		var s := GameServer.new(mundo, 0, modo, cfg_sala)
 		s.max_jogadores = max_jog
 		s.segredo_tickets = segredo if not meta.is_empty() else ""
 		s.ticket_obrigatorio = not sem_conta
@@ -106,8 +114,18 @@ func _ready() -> void:
 		add_child(link)
 		Log.info("servidor", "ligado ao meta-servidor %s (%s)" % [meta, "tickets obrigatórios" if not sem_conta else "tickets opcionais"])
 	Log.info("servidor", "modo: %s, %d sala(s), até %d jogadores por sala" % [modo, n_salas, max_jog])
+	if modo == "br":
+		Log.info("servidor", "salas: %s" % ", ".join(salas.map(func(s): return "%d %s" % [s.porta, MetaLink.mode_of(s)])))
 	Log.info("servidor", "%s — servidor dedicado pronto. Jogadores entram com o endereço deste PC e a porta %s (UDP)." % [
 			Version.full(), " ou ".join(portas.map(func(p): return str(p)))])
+
+
+## "1,2,4" -> [1, 2, 4] (tamanhos inválidos viram 1).
+static func parse_team_sizes(texto: String) -> Array[int]:
+	var r: Array[int] = []
+	for p in texto.split(",", false):
+		r.append(Equipes.valid_size(int(p.strip_edges())))
+	return r
 
 
 func _process(delta: float) -> void:

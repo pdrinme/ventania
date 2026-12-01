@@ -35,15 +35,18 @@ Opções (variáveis de ambiente antes de iniciar):
 
 | Variável | Padrão | O que muda |
 |---|---|---|
-| `SALAS` | 2 | quantas partidas ao mesmo tempo |
+| `SALAS` | 3 | quantas partidas ao mesmo tempo |
+| `EQUIPES` | 1,2,4 | tamanho da equipe de cada sala, em rodízio: 1 solo, 2 duplas, 4 quartetos |
 | `BOTS` | 16 | completa cada partida com bots até esse total (0 = sem bots) |
 | `PORTA` | 24800 | primeira porta UDP das salas |
 | `PORTA_META` | 8080 | porta TCP do meta-servidor |
 
-Exemplo no Linux: `SALAS=3 BOTS=12 ./iniciar.sh`. No Windows: `set SALAS=3` e depois `iniciar.bat`.
+Exemplo no Linux: `SALAS=4 EQUIPES=1,1,2,4 BOTS=12 ./iniciar.sh` (duas salas solo, uma de duplas e uma de quartetos). No Windows: `set SALAS=4`, `set EQUIPES=1,1,2,4` e depois `iniciar.bat`.
 
 **Como funciona o matchmaking:**
-- quando alguém toca em JOGAR, o grupo vai para uma sala em espera;
+- o líder escolhe o modo (solo, duplas ou quartetos) e toca em JOGAR; o grupo vai para uma sala em espera desse modo;
+- o grupo inteiro fica na mesma equipe; vagas que sobram na equipe são completadas por outros jogadores ou bots;
+- um grupo maior que a equipe do modo não entra na fila (ex.: 3 pessoas só em quartetos);
 - a sala espera até 30 s por mais pessoas;
 - se ninguém mais chegar, os bots completam as vagas e a partida começa;
 - se a sala encher de gente antes, começa na hora.
@@ -109,7 +112,7 @@ After=network-online.target
 Type=forking
 User=ventania
 WorkingDirectory=/opt/ventania/VentaniaServidor-<versão>
-Environment=SALAS=2 BOTS=16
+Environment=SALAS=3 EQUIPES=1,2,4 BOTS=16
 ExecStart=/opt/ventania/VentaniaServidor-<versão>/iniciar.sh
 ExecStop=/opt/ventania/VentaniaServidor-<versão>/parar.sh
 Restart=on-failure

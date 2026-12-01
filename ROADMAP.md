@@ -923,3 +923,11 @@ Rede: protocolo 15. Detalhes em `GAME_DESIGN.md` (fase 5).
 - ✅ **Vida e escudo** com ícone (cruz e escudo) e divisões a cada 25. **Munição** num selo, que some com a picareta na mão.
 - ✅ **Números de dano** com "pulo" de desenho animado: nascem grandes e assentam. Na cabeça, maiores.
 - ✅ Dica de teclas e mensagens descem para dar lugar à bússola. Teste novo: `tests/unit/test_bussola.gd`. Print: `docs/art/hud_1.12.0.jpg`.
+
+## v1.13.0 — redesign: fila online por modo
+
+- ✅ **Modos online**: Battle Royale solo, em dupla e em quarteto. O líder escolhe no lobby e o grupo vê na hora; quem não é líder acompanha o modo do líder.
+- ✅ **Cada sala tem o seu modo**: o servidor de partida fixa o tamanho da equipe por sala (`--equipes=1,2,4`, em rodízio) e anuncia `br`, `br_duplas` ou `br_quartetos` ao meta-servidor. O pacote do servidor sobe 3 salas (solo, duplas e quartetos) por padrão (`SALAS`, `EQUIPES`).
+- ✅ **Grupo junto**: o ticket leva o id do grupo (`grp`); no início da partida, `Equipes.distribute_groups` põe cada grupo inteiro na mesma equipe e completa as vagas com outros jogadores sozinhos e bots.
+- ✅ **Grupo grande demais**: a fila recusa um grupo maior que a equipe do modo (ex.: 3 pessoas em duplas), e o lobby avisa em amarelo antes de tocar em JOGAR. Sem sala do modo no servidor, a busca avisa.
+- ✅ Testes: `tests/unit/test_fila_modos.gd`, `test_fila_separa_os_modos` (meta-servidor) e o teste de ponta a ponta do lobby agora em duplas, conferindo que Ana e Bia ficam na mesma equipe. Print: `docs/art/fila_1.13.0.jpg` (`tests/capturar_fila.gd`).
