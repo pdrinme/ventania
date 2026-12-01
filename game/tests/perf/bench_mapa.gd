@@ -6,7 +6,9 @@ extends SceneTree
 ## corpos de colisão, FPS médio / 1% pior / pior quadro, chamadas de desenho e
 ## primitivas. Precisa de janela (xvfb-run). Sem GPU (renderização por software) os
 ## números de FPS só valem para COMPARAR versões na mesma máquina.
-## Uso: godot --path game --rendering-driver opengl3 --resolution 1280x720 -s res://tests/perf/bench_mapa.gd [-- segundos]
+## Uso: godot --path game --rendering-driver opengl3 --resolution 1280x720 -s res://tests/perf/bench_mapa.gd [-- segundos] [espalhados] [perfil]
+## "espalhados" (fase 4): 24 personagens de 5 a 150 m em volta da câmera (metade fora
+## da tela), como numa partida, em vez de 12 todos na frente e perto.
 
 const PERFIS := ["performance", "balanced", "quality"]
 var seg := 10.0
@@ -16,6 +18,11 @@ func _init() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0:
 		seg = float(a[0])
+	var espalhados := "espalhados" in a
+	var perfis: Array = PERFIS
+	for x in a:
+		if x in PERFIS:
+			perfis = [x]
 	await process_frame
 	var settings = root.get_node("Settings")
 	var mem0 := OS.get_static_memory_usage()
@@ -39,7 +46,7 @@ func _init() -> void:
 	tormenta.set_state({"fase": 2, "fases": 7, "fechando": false, "terminou": false, "c_de": Vector2(-20, 10), "r_de": 175.0,
 			"c_para": Vector2(-20, 10), "r_para": 100.0, "total_ms": 0, "resta_ms": 30000, "dano": 2})
 	var pessoas := []
-	for i in 12:
+	for i in (24 if espalhados else 12):
 		var v := PawnVisual.new()
 		root.add_child(v)
 		v.set_held(ItemDB.index_of(["rajada", "picareta", "trovao"][i % 3]))
@@ -65,7 +72,7 @@ func _init() -> void:
 			carga_ms, OS.get_static_memory_usage() / 1048576.0, (OS.get_static_memory_usage() - mem0) / 1048576.0,
 			Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), corpos,
 			mapa.building_pieces().size()])
-	for perfil in PERFIS:
+	for perfil in perfis:
 		settings.set_value("graphics", "profile", perfil)
 		Engine.max_fps = 0
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
@@ -93,6 +100,9 @@ func _init() -> void:
 					var v: PawnVisual = pessoas[i]
 					var ang := i * TAU / pessoas.size() + t * 20.0
 					var q := p + Basis(Vector3.UP, cam.rotation.y) * Vector3(cos(ang) * (3 + i % 4 * 2), 0, -6 - (i % 5) * 3)
+					if espalhados:
+						var dir := i * TAU / pessoas.size() + t * 3.0
+						q = p + Vector3(sin(dir), 0, cos(dir)) * lerpf(5.0, 150.0, fmod(i * 0.618, 1.0))
 					q.y = mapa.ground_height(q.x, q.z)
 					v.global_position = q
 					v.update_state(Vector3(0, 0, -5.5), Protocol.F_ON_FLOOR | Protocol.F_SPRINTING, ang)

@@ -17,6 +17,11 @@ const GRUPO_CENARIO := "contorno_cenario"
 const ALCANCE_CENARIO := 120.0
 
 static var _modo := "all"
+## Fase 4: personagem (e o que ele segura) além desta distância troca para uma cópia do
+## material SEM o next_pass: uma passada de desenho a menos, quando a linha já é fininha.
+## Settings ajusta pelo nível de detalhe (baixo/médio/alto).
+static var alcance_personagem := 60.0
+static var _pers_longe: ShaderMaterial
 
 
 static func mode() -> String:
@@ -43,6 +48,26 @@ static func apply_fine(raiz: Node) -> void:
 		for i in mi.mesh.get_surface_count():
 			if mi.mesh.surface_get_material(i) == kit:
 				mi.set_surface_override_material(i, pers)
+
+
+## Material do personagem sem contorno (para longe): mesma cor, sem next_pass.
+static func far_material() -> ShaderMaterial:
+	if _pers_longe == null:
+		_pers_longe = (load(MAT_PERSONAGEM) as ShaderMaterial).duplicate() as ShaderMaterial
+		_pers_longe.next_pass = null
+	return _pers_longe
+
+
+## Liga/desliga o contorno de um modelo que já passou por apply_fine (troca de LOD).
+static func set_far(raiz: Node, longe: bool) -> void:
+	if raiz == null:
+		return
+	var de: Material = load(MAT_PERSONAGEM) if longe else far_material()
+	var para: Material = far_material() if longe else load(MAT_PERSONAGEM)
+	for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.get_surface_override_material_count():
+			if mi.get_surface_override_material(i) == de:
+				mi.set_surface_override_material(i, para)
 
 
 ## Gêmeo de contorno de um grupo de cenário (filho do grupo: some junto com ele).

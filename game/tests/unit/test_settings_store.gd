@@ -90,3 +90,26 @@ func test_desempenho_limite_por_plataforma() -> void:
 	var cel := SettingsStore.new(true)
 	assert_eq(cel.get_value("graphics", "fps_limit"), 30)
 	assert_eq(cel.get_value("graphics", "profile"), "performance")
+
+
+func test_resolucao_dinamica_desce_e_sobe() -> void:
+	var alvo := 1000.0 / 30.0
+	# quadro lento: desce 5%
+	var r := EscalaDinamica.step(0.7, 0.7, 45.0, alvo, 0, 4, false)
+	assert_true(is_equal_approx(r[0], 0.65), "lento desce um passo")
+	# nunca abaixo do mínimo
+	r = EscalaDinamica.step(0.5, 0.7, 80.0, alvo, 0, 4, false)
+	assert_true(is_equal_approx(r[0], EscalaDinamica.MINIMO))
+	# folga: só sobe depois de 'espera' janelas boas, e nunca acima do teto
+	var e := [0.6, 0, 4, false]
+	for i in 3:
+		e = EscalaDinamica.step(e[0], 0.7, alvo, alvo, e[1], e[2], e[3])
+		assert_true(is_equal_approx(e[0], 0.6), "ainda esperando")
+	e = EscalaDinamica.step(e[0], 0.7, alvo, alvo, e[1], e[2], e[3])
+	assert_true(is_equal_approx(e[0], 0.65), "subiu depois de 4 janelas boas")
+	# piorou logo depois de subir: desce e a próxima tentativa espera o dobro
+	e = EscalaDinamica.step(e[0], 0.7, 50.0, alvo, e[1], e[2], e[3])
+	assert_true(is_equal_approx(e[0], 0.6))
+	assert_eq(e[2], 8)
+	r = EscalaDinamica.step(0.7, 0.7, alvo, alvo, 10, 4, false)
+	assert_true(is_equal_approx(r[0], 0.7), "no teto não sobe")

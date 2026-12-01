@@ -14,6 +14,7 @@ const PATH := "user://settings.json"
 var store: SettingsStore
 var is_mobile := false
 var _salvar_pendente := false
+var dinamica: EscalaDinamica
 
 
 func _ready() -> void:
@@ -22,6 +23,9 @@ func _ready() -> void:
 	var carregou := store.load_file(PATH)
 	Log.info("config", "configurações %s (%s)" % ["carregadas" if carregou else "padrão", "celular" if is_mobile else "PC"])
 	store.changed.connect(_on_store_changed)
+	dinamica = EscalaDinamica.new()
+	dinamica.name = "EscalaDinamica"
+	add_child(dinamica)
 	apply_all()
 	get_tree().node_added.connect(_on_node_added)
 
@@ -74,10 +78,17 @@ func _apply_key(section: String, key: String) -> void:
 		["graphics", "render_scale"]:
 			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 			vp.scaling_3d_scale = v
+			if dinamica:
+				dinamica.set_ceiling(v)       # a resolução dinâmica não passa disso
 		["graphics", "msaa"]:
 			vp.msaa_3d = {0: Viewport.MSAA_DISABLED, 2: Viewport.MSAA_2X, 4: Viewport.MSAA_4X}[v]
 		["graphics", "fps_limit"]:
 			Engine.max_fps = v
+			if dinamica:
+				dinamica.alvo_fps = v
+		["graphics", "dynamic_resolution"]:
+			if dinamica:
+				dinamica.set_active(bool(v) and is_mobile and DisplayServer.get_name() != "headless")
 		["graphics", "vsync"]:
 			if DisplayServer.get_name() != "headless":
 				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v else DisplayServer.VSYNC_DISABLED)
@@ -191,6 +202,8 @@ func _aplicar_ambiente(n: Node) -> void:
 		var vp := we.get_viewport()
 		if vp:
 			vp.mesh_lod_threshold = {"baixo": 6.0, "medio": 2.5}.get(detalhe, 1.0)
+		# contorno dos personagens só até onde ainda se enxerga a linha (fase 4)
+		ArteContorno.alcance_personagem = {"baixo": 35.0, "medio": 60.0}.get(detalhe, 90.0)
 		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR if detalhe == "baixo" else Environment.TONE_MAPPER_FILMIC
 		env.tonemap_exposure = 1.0 if detalhe == "baixo" else 1.05
 		env.tonemap_white = 1.4
