@@ -61,7 +61,7 @@ def recruta():
         e.capsula(pts[i], pts[i + 1], 0.034 - i * 0.004, 0.03 - i * 0.004, "cachecol", f"Sec_cachecol_{i + 1}", k=0.012,
                   achatar=0.4, eixo_achatar=(0, 1, 0.3))
     # cabeça
-    cab, r = c.cabeca("pele", "redonda", nariz="botao", queixo=0.4)
+    cab, r = c.cabeca("pele", "redonda", nariz="botao", queixo=0.4, largura=0.94)
     hb = J["Head"]
     H = p["cabeca"]
     # cabelo: calota + mechas espetadas para trás e para o lado (vento)
@@ -75,9 +75,16 @@ def recruta():
         pa = cab + np.array(a) * [r, r, H * 0.5]
         pb = cab + np.array(b) * [r, r, H * 0.5]
         e.capsula(pa, pb, rr, 0.008, "cabelo", "Head", k=0.03, prioridade=0.002)
-    # franja caindo na testa
-    e.capsula(cab + [-0.02, -r * 0.78, H * 0.28], cab + [0.06, -r * 0.95, H * 0.08], 0.035, 0.01, "cabelo", "Head",
-              k=0.02, prioridade=0.002)
+    # franja caindo na testa (três mechas de comprimentos diferentes)
+    for (x0, x1, z1, rr) in ((-0.02, 0.06, 0.08, 0.035), (-0.075, -0.05, 0.14, 0.028), (0.075, 0.11, 0.16, 0.026)):
+        e.capsula(cab + [x0, -r * 0.8, H * 0.3], cab + [x1, -r * 0.97, H * z1], rr, 0.008, "cabelo", "Head",
+                  k=0.02, prioridade=0.002)
+    # laterais e costeletas: cobre as têmporas até a orelha
+    for s_ in (1, -1):
+        e.elipsoide(cab + [s_ * r * 0.8, 0.02, H * 0.12], (r * 0.3, r * 0.62, H * 0.28), "cabelo", "Head", k=0.03,
+                    prioridade=0.002)
+        e.capsula(cab + [s_ * r * 0.9, -r * 0.3, H * 0.2], cab + [s_ * r * 0.93, -r * 0.38, -H * 0.06], 0.024, 0.01,
+                  "cabelo", "Head", k=0.02, prioridade=0.002)
     # óculos de aviador na testa (rígido)
     for s in (1, -1):
         e.cilindro(cab + [s * 0.055, -r * 0.88, H * 0.3], 0.034, 0.014, "lente", "Head", rot=rot_euler(80, 0, 0),
@@ -85,9 +92,9 @@ def recruta():
         e.toro(cab + [s * 0.055, -r * 0.92, H * 0.3], 0.036, 0.009, "metal", "Head", rot=rot_euler(80, 0, 0),
                rigido=True, k=0.004, prioridade=0.02)
     e.toro(cab + [0, 0.0, H * 0.25], r * 1.04, 0.01, "couro", "Head", rot=rot_euler(-12, 0, 0), k=0.005, prioridade=0.015)
-    c.rosto_def(olhos=dict(sep=0.052, z=0.015, rx=0.025, ry=0.033, iris="#3d8bd9", inclina=4),
+    c.rosto_def(olhos=dict(sep=0.058, z=0.018, rx=0.03, ry=0.04, iris="#3d8bd9", inclina=4),
                 sobrancelha=dict(cor="#4a2a1c", inclina=8, grossura=0.0036),
-                boca=dict(z=-0.058, larg=0.026, sorriso=0.7), nariz=dict(cor="#b5704a"),
+                boca=dict(z=-0.062, larg=0.03, sorriso=0.75), nariz=dict(cor="#b5704a"),
                 bochecha="#f08a7a", sardas="#a5643e")
     spec = {"materiais": {
         "pele": _m(PELE["media"], "pele"),
@@ -123,7 +130,7 @@ def brisa():
     hb = J0["Head"]
     H = p["cabeca"]
     topo = hb + [0, 0.11, H * 0.86]
-    sec = [("rabo", [topo, topo + [0, 0.1, -0.05], topo + [0, 0.15, -0.2], topo + [0, 0.17, -0.36]], "Head")]
+    sec = [("rabo", [topo, topo + [0, 0.13, -0.02], topo + [0, 0.21, -0.17], topo + [0, 0.24, -0.4]], "Head")]
     c = Corpo(p, "agil", sec)
     e, J = c.esc, c.J
     c.tronco("camiseta", mat_quadril="legging", infla=0.006, k=0.05, so=("quadril", "barriga"))
@@ -157,7 +164,7 @@ def brisa():
                   "cabelo", "Head", k=0.02, prioridade=0.002)
     e.toro(topo + [0, -0.01, -0.01], 0.04, 0.018, "elastico", "Head", rot=rot_euler(-60, 0, 0), k=0.008, prioridade=0.01)
     pts = [J["Sec_rabo_1"], J["Sec_rabo_2"], J["Sec_rabo_3"], J["Sec_rabo_3.fim"]]
-    raios = [(0.05, 0.06), (0.06, 0.05), (0.05, 0.015)]
+    raios = [(0.05, 0.068), (0.068, 0.06), (0.06, 0.018)]
     for i in range(3):
         e.capsula(pts[i], pts[i + 1], raios[i][0], raios[i][1], "cabelo", f"Sec_rabo_{i + 1}", k=0.02)
     # óculos de aviador no cabelo
@@ -168,9 +175,9 @@ def brisa():
                rigido=True, k=0.004, prioridade=0.02)
         e.esfera(cab + [s_ * r * 1.0, 0.0, -H * 0.02], 0.014, "metal", "Head", k=0.004, prioridade=0.02)   # brinco
     e.toro(cab + [0, 0.02, H * 0.38], r * 1.03, 0.011, "couro", "Head", rot=rot_euler(-32, 0, 0), k=0.005, prioridade=0.015)
-    c.rosto_def(olhos=dict(sep=0.05, z=0.016, rx=0.027, ry=0.036, iris="#2fb59a", inclina=8, cilios=True),
+    c.rosto_def(olhos=dict(sep=0.056, z=0.018, rx=0.031, ry=0.042, iris="#2fb59a", inclina=8, cilios=True),
                 sobrancelha=dict(cor="#3b2216", inclina=10, grossura=0.0028),
-                boca=dict(z=-0.06, larg=0.022, sorriso=0.85, labio="#e2706a"), nariz=dict(cor="#b0684a", r=0.009),
+                boca=dict(z=-0.064, larg=0.026, sorriso=0.85, labio="#e2706a"), nariz=dict(cor="#b0684a", r=0.009),
                 bochecha="#f28c8c")
     spec = {"materiais": {
         "pele": _m(PELE["morena"], "pele"),
@@ -205,7 +212,10 @@ def guardiao():
     J0 = esq.juntas(p)
     up0, hb = J0["UpperChest"], J0["Head"]
     H = p["cabeca"]
-    sec = [("capa", [up0 + [0, 0.17, 0.08], up0 + [0, 0.27, -0.25], up0 + [0, 0.33, -0.55], up0 + [0, 0.37, -0.82]],
+    # capa em linha reta (os painéis ficam coplanares e emendam sem degrau);
+    # quem curva a capa no jogo são as molas
+    a0, a1 = up0 + np.array([0, 0.17, 0.08]), up0 + np.array([0, 0.36, -0.84])
+    sec = [("capa", [a0 + (a1 - a0) * t for t in (0.0, 1 / 3, 2 / 3, 1.0)],
             "UpperChest"),
            ("pluma", [hb + [0, 0.02, H * 0.95], hb + [0, 0.12, H * 1.05], hb + [0, 0.24, H * 0.98], hb + [0, 0.32, H * 0.82]],
             "Head")]
@@ -269,8 +279,11 @@ def guardiao():
         d = b - a
         L = np.linalg.norm(d)
         R = base_de(d, (0, 1, 0))
-        e.caixa((a + b) * 0.5, (0.2 + i * 0.022, L * 0.5 + 0.04, 0.014), "capa", f"Sec_capa_{i + 1}", r=0.014,
-                rot=R, k=0.07, prioridade=0.03)
+        e.caixa((a + b) * 0.5, (0.23, L * 0.5 + (0.03 if i == 0 else 0.0), 0.014), "capa", f"Sec_capa_{i + 1}",
+                r=0.014, rot=R, k=0.03 if i == 0 else 0.003, prioridade=0.03)
+        # o Decimate achataria a capa em triângulos enormes (a textura sairia
+        # com manchas da armadura): guarda mais vértices nela
+        c.preserva.append(((a + b) * 0.5, 0.2))
     for s_ in (1, -1):
         e.esfera(up + [s_ * 0.13, -0.08, 0.06], 0.035, "ouro", "UpperChest", k=0.008, prioridade=0.03)
     # elmo

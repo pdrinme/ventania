@@ -126,14 +126,16 @@ class Corpo:
         elif forma == "quadrada":
             e.caixa(c, (r * 0.82, r * 0.8, H * 0.4), mat, "Head", r=r * 0.2, k=0.02)
         # bochechas e mandíbula (rosto "cheio" de desenho animado)
-        mz = base[2] + H * 0.3
-        e.elipsoide([0, -r * 0.22, mz], (r * 0.86 * mandibula * bochechas, r * 0.72, H * 0.27), mat, "Head", k=0.05)
+        # (mais estreita e mais à frente que o crânio: cabeça de "gota" de desenho,
+        # sem papada dos lados)
+        mz = base[2] + H * 0.29
+        e.elipsoide([0, -r * 0.3, mz], (r * 0.74 * mandibula * bochechas, r * 0.62, H * 0.24), mat, "Head", k=0.06)
         if queixo > 0:
             e.elipsoide([0, -r * 0.55, base[2] + H * 0.12], (r * 0.4 * queixo + 0.02, r * 0.35, H * 0.12), mat, "Head", k=0.04)
         # nariz
         nz = base[2] + H * 0.38
         if nariz == "botao":
-            e.esfera([0, -r * 0.98, nz], 0.022 * nariz_tam, mat, "Head", k=0.012)
+            e.elipsoide([0, -r * 0.93, nz], (0.017 * nariz_tam, 0.014 * nariz_tam, 0.015 * nariz_tam), mat, "Head", k=0.012)
         elif nariz == "batata":
             e.elipsoide([0, -r * 0.98, nz - 0.005], (0.03 * nariz_tam, 0.026 * nariz_tam, 0.026 * nariz_tam), mat, "Head", k=0.015)
         elif nariz == "pontudo":

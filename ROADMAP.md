@@ -944,3 +944,11 @@ Plano completo no doc "Ventania: auditoria e plano de reconstrução dos persona
 - ✅ Trajes: **Recruta** (corta-vento, cachecol, bermuda cargo), **Brisa** (bomber curta, legging, joelheiras, rabo de cavalo) e **Guardião** (armadura colossal, viseira com olhos que brilham, capa e pluma).
 - Prints: `docs/art/personagens_antes_depois_1.14.0.jpg`, `docs/art/animacoes_1.14.0.jpg`.
 
+## v1.14.1 — polimento dos personagens refeitos
+
+- ✅ **Rostos**: olhos maiores e mais afastados, mandíbula mais estreita e à frente (sem "papada" de 3/4), nariz menor; Recruta com franja em três mechas e cabelo cobrindo as têmporas.
+- ✅ **Capa do Guardião**: painéis em linha reta, emendados sem degrau (quem curva são as molas). Corrigidas as manchas azuis: o Decimate achatava a capa em triângulos enormes e a textura assava pontos da armadura; a capa agora preserva vértices e a reprojeção da textura tem passo limitado.
+- ✅ **Rabo de cavalo da Brisa** mais longo e cheio (silhueta de perfil).
+- ✅ **Animações**: corrida e trote mais inclinados para a frente; braços do pulo não cruzam mais o rosto.
+- Print: `docs/art/personagens_polimento_1.14.1.jpg`.
+
