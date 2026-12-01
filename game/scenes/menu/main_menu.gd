@@ -9,6 +9,8 @@ const MODOS := [
 	{"id": "privada", "titulo": "Sala privada", "sub": "Só com código · você decide quando começa", "online": true, "meta": "br"},
 	{"id": "treino_online", "titulo": "Campo de treino online", "sub": "Treino livre com o grupo", "online": true, "meta": "treino"},
 	{"id": "br_local", "titulo": "Battle Royale solo", "sub": "Offline · você contra 15 bots", "online": false},
+	{"id": "br_local_duplas", "titulo": "Battle Royale em dupla", "sub": "Offline · você e um bot contra 7 duplas", "online": false, "equipe": 2},
+	{"id": "br_local_quartetos", "titulo": "Battle Royale em quarteto", "sub": "Offline · você e 3 bots contra 3 quartetos", "online": false, "equipe": 4},
 	{"id": "local", "titulo": "Campo de treino", "sub": "Offline · bonecos e baús", "online": false},
 	{"id": "direto", "titulo": "Servidor por endereço", "sub": "IP:porta em Configurações → Rede", "online": false},
 ]
@@ -418,6 +420,8 @@ func _on_jogar() -> void:
 	match m["id"]:
 		"br_local", "local":
 			SceneManager.go("game", {"modo": m["id"]})
+		"br_local_duplas", "br_local_quartetos":
+			SceneManager.go("game", {"modo": "br_local", "equipe": int(m["equipe"])})
 		"direto":
 			_entrar_servidor()
 		"privada":

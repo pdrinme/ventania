@@ -6,6 +6,7 @@ extends RefCounted
 const WALK_SPEED := 4.5
 const SPRINT_SPEED := 6.5
 const CROUCH_SPEED := 2.5
+const DOWNED_SPEED := 1.3              # derrubado (fase 5): rasteja, sem pular nem correr
 const GRAVITY := 22.0
 const JUMP_HEIGHT := 1.4
 const JUMP_VELOCITY := 7.4             # ~1,4 m de altura com integração a 30 Hz (medido em teste)
@@ -68,13 +69,13 @@ static func step(pawn: Pawn, cmd: Protocol.InputCmd, dt: float) -> void:
 		_queda(pawn, cmd, dt)
 		return
 	var no_chao := pawn.grounded
-	var quer_agachar := cmd.has(Protocol.BTN_CROUCH)
+	var quer_agachar := cmd.has(Protocol.BTN_CROUCH) or pawn.derrubado
 	var mov := cmd.move.limit_length(1.0)
 	var dir := Basis(Vector3.UP, cmd.yaw) * Vector3(mov.x, 0.0, -mov.y)
 	var horizontal := Vector3(pawn.velocity.x, 0.0, pawn.velocity.z)
 
 	# começar a deslizar: agachou correndo, no chão e com embalo
-	if quer_agachar and not pawn.crouched and pawn.sprinting and no_chao and horizontal.length() >= SLIDE_MIN_SPEED:
+	if quer_agachar and not pawn.derrubado and not pawn.crouched and pawn.sprinting and no_chao and horizontal.length() >= SLIDE_MIN_SPEED:
 		pawn.sliding = true
 		var v := horizontal.length()
 		horizontal = horizontal / v * maxf(v, minf(v + SLIDE_BOOST, SPRINT_SPEED + SLIDE_BOOST))
@@ -88,6 +89,9 @@ static func step(pawn: Pawn, cmd: Protocol.InputCmd, dt: float) -> void:
 
 	pawn.sprinting = cmd.has(Protocol.BTN_SPRINT) and not cmd.has(Protocol.BTN_AIM) and not pawn.crouched and cmd.move.y >= SPRINT_MIN_FORWARD
 	var velocidade := CROUCH_SPEED if pawn.crouched else (SPRINT_SPEED if pawn.sprinting else WALK_SPEED)
+	if pawn.derrubado:
+		pawn.sliding = false
+		velocidade = DOWNED_SPEED
 
 	var pulou := false
 	var vy := pawn.velocity.y
@@ -107,7 +111,7 @@ static func step(pawn: Pawn, cmd: Protocol.InputCmd, dt: float) -> void:
 
 	if no_chao:
 		vy = STICK_VELOCITY
-		if cmd.has(Protocol.BTN_JUMP) and not pawn.crouched:
+		if cmd.has(Protocol.BTN_JUMP) and not pawn.crouched and not pawn.derrubado:
 			vy = JUMP_VELOCITY
 			pulou = true
 	else:

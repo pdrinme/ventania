@@ -60,6 +60,8 @@ func _ready() -> void:
 				cfg.merge(extra, true)
 		elif a.begins_with("--min-jogadores="):
 			cfg["min_jogadores"] = int(a.trim_prefix("--min-jogadores="))
+		elif a.begins_with("--equipe="):
+			cfg["equipe"] = Equipes.valid_size(int(a.trim_prefix("--equipe=")))     # fase 5: 1, 2 ou 4
 	var portas := []
 	for i in n_salas:
 		portas.append(porta + i)

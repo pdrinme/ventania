@@ -897,3 +897,16 @@ Bench `espalhados` (8 s por rota):
 O bench antigo (12 personagens todos perto, na frente da câmera) não muda, como esperado: o ganho vem de quem está longe ou fora da tela. A resolução dinâmica não aparece aqui (sem GPU o gargalo é a CPU); num celular de verdade é o que mais segura o FPS.
 - ✅ Print: `docs/art/fase4_1.9.0.jpg`.
 - ⬜ Medir num Android de verdade (FPS, temperatura e bateria em 10 min de partida).
+
+## v1.10.0 — redesign, fase 5: equipes, derrubado e reanimação
+
+Rede: protocolo 15. Detalhes em `GAME_DESIGN.md` (fase 5).
+
+- ✅ **Duplas e quartetos** (`gameplay/match/equipes.gd`, `PartidaBR`): equipes sorteadas no início (humanos juntos, bots completam), sem fogo amigo, vitória e colocação por equipe. Lobby offline: "Battle Royale em dupla" e "em quarteto". Servidor dedicado: `--equipe=2|4`.
+- ✅ **Derrubado**: rasteja, não atira nem constrói, sangra 4/s. A equipe inteira caída é eliminada junto.
+- ✅ **Reanimação**: segurar Interagir perto do colega por 4 s (levanta com 30 de vida). Balão "Reanimar" com anel de progresso.
+- ✅ **HUD da equipe** (`ui/hud/equipe_hud.gd`), nomes dos colegas sempre à mostra, pose de bruços (`PawnVisual.set_downed`), quem cai assiste um colega.
+- ✅ **Bots em equipe**: não atacam colegas, rastejam até um colega quando derrubados e vão reanimar.
+- ✅ Teste novo: `test_equipes` (pacotes, sorteio, fogo amigo, derrubar, rastejar, sangrar, reanimar, equipe caindo junto, vitória, solo igual, bot reanimando). Prints: `docs/art/fase5_1.10.0.jpg` (`tests/capturar_fase5.gd`).
+- ⬜ Matchmaking online por modo (fila de duplas no meta-servidor e grupo do lobby na mesma equipe). Hoje a sala online usa o tamanho de equipe do servidor dedicado.
+- ⬜ Bots ainda não arremessam granadas nem procuram entregas aéreas.

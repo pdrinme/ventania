@@ -268,5 +268,17 @@ expansões possíveis depois da Etapa 12.
 - **Granada Estouro**: ocupa um espaço e empilha até 6 (vem de 2 em 2). Disparo arremessa (sai um pouco acima da mira e herda parte da velocidade de quem joga). O servidor simula o voo e a explosão; os clientes desenham o mesmo voo. Valores em `itens.json` (`consumiveis.estouro`).
 - **Correntes de vento**: 11 respiradouros no mapa (um na borda de cada região e cinco no campo). Quem entra é lançado ~13 m para cima já planando, e pode planar para longe ou para cima de construções. A área existe igual no servidor e no cliente (predição sem correção).
 - **Entregas aéreas**: quando a Tormenta começa a fechar nas fases 1, 2 e 3, um caixote com balão cai em 12 s num ponto da próxima zona segura, marcado por um feixe de luz dourado. Segurar Interagir por 1,6 s abre e solta uma arma Épica ou Lendária com munição, uma célula de escudo grande e 2 granadas. Configurável por `entregas_fases` na configuração da partida.
-- **Reanimação**: fica para a fase de lobby e equipes (o jogo ainda é só solo).
+- **Reanimação**: feita na fase 5 (1.10.0), com as equipes.
 
+
+## Fase 5 (1.10.0): equipes, derrubado e reanimação
+
+- **Equipes**: a partida tem um tamanho de equipe (`equipe` na configuração: 1 solo, 2 duplas, 4 quartetos; servidor dedicado com `--equipe=2`). As equipes são sorteadas quando o ônibus sai: humanos primeiro (ficam juntos), bots completam. Offline, o lobby tem "Battle Royale em dupla" e "em quarteto".
+- **Sem fogo amigo**: o tiro passa pelo colega e a picareta não o fere. A granada ainda fere quem a jogou.
+- **Derrubado**: quem leva dano fatal com algum colega de pé cai de bruços com 100 de vida, sem escudo. Rasteja a 1,3 m/s, não atira, não constrói, não usa nem pega itens, e perde 4 de vida por segundo (25 s). Mais dano elimina, e quem derrubou fica com a eliminação. Cair do mapa elimina direto.
+- **Reanimar**: o colega de pé segura Interagir a até 2,2 m por 4 s. Durante a reanimação o derrubado não sangra. Ele levanta com 30 de vida.
+- **Equipe inteira caiu**: quando ninguém mais está de pé, os derrubados são eliminados juntos.
+- **Vitória e colocação contam equipes**: a equipe vencedora inteira fica em 1º, inclusive quem caiu antes, e todos da equipe recebem a mesma colocação. Quem cai com a equipe ainda viva assiste um colega, e a tela de resultado só aparece no fim.
+- **HUD**: um cartão por colega com escudo e vida (vermelho e "DERRUBADO", ou amarelo e "REANIMANDO"). O nome do colega aparece sempre, em azul (vermelho quando derrubado). O topo mostra quantas equipes restam.
+- **Bots**: não atacam colegas. Derrubados, rastejam até o colega de pé mais perto. Com um colega derrubado a até 80 m e sem tiroteio de perto, vão reanimar.
+- Rede: protocolo 15 (`F_DOWNED`, `ACT_REVIVE`, `S_DOWNED`, `S_TEAM`, equipe em `S_PLAYER_INFO` e `S_MATCH`).

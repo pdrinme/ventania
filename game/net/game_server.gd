@@ -53,6 +53,12 @@ class Cliente:
 	var interact_chest := -1
 	var aiming := false
 	var bot: BotCerebro = null      # bot do servidor (sem conexão); null = humano
+	# equipes (fase 5): 0 = sem equipe (solo)
+	var equipe := 0
+	var derrubado := false
+	var quem_derrubou := 0
+	var reanimando := 0             # id do colega que este jogador está reanimando (segurando Interagir)
+	var sangrar_acc := 0
 	var token := 0                  # ficha de sessão (reconexão)
 	var conta := 0                  # conta do meta-servidor (ticket); 0 = sem conta
 	var traje := ""                 # cosméticos equipados (do ticket; sem ticket = padrão). Só aparência.
@@ -341,13 +347,13 @@ func _receber(de: int, dados: PackedByteArray) -> bool:
 				var b := Protocol.unpack_build(dados)
 				if b.is_empty():
 					return false
-				var r := Inventory.Err.BUSY if lim else build.try_build(c, b)
+				var r := Inventory.Err.BUSY if lim or c.derrubado else build.try_build(c, b)
 				send_to(de, Protocol.pack_inv_result(b["req"], Protocol.OP_BUILD, r), true)
 			else:
 				var ed := Protocol.unpack_edit(dados)
 				if ed.is_empty():
 					return false
-				var r := Inventory.Err.BUSY if lim else build.try_edit(c, ed["id"], ed["mask"])
+				var r := Inventory.Err.BUSY if lim or c.derrubado else build.try_edit(c, ed["id"], ed["mask"])
 				send_to(de, Protocol.pack_inv_result(ed["req"], Protocol.OP_EDIT, r), true)
 		Protocol.C_INV:
 			if c == null or c.pawn == null:
@@ -359,7 +365,7 @@ func _receber(de: int, dados: PackedByteArray) -> bool:
 				c.ops_janela = tick
 				c.ops_na_janela = 0
 			c.ops_na_janela += 1
-			var r := Inventory.Err.BUSY if c.ops_na_janela > MAX_OPS_INV_S else combat.inventory_op(c, op)
+			var r := Inventory.Err.BUSY if c.ops_na_janela > MAX_OPS_INV_S or c.derrubado else combat.inventory_op(c, op)
 			send_to(de, Protocol.pack_inv_result(op["req"], op["op"], r), true)
 		Protocol.C_BYE:
 			if c:
@@ -396,14 +402,22 @@ func _entrar(de: int, nome: String, cos := {}) -> void:
 	player_joined.emit(c.id, nome)
 
 
+## Equipes (fase 5): reenvia nome/cosméticos/equipe de todos (as equipes são sorteadas
+## quando a partida começa, depois de todos já terem entrado).
+func broadcast_player_infos() -> void:
+	for c: Cliente in clientes.values():
+		if c.pawn:
+			broadcast(Protocol.pack_player_info(c.id, c.nome, c.traje, c.picareta, c.planador, c.equipe), true)
+
+
 ## Tudo que um cliente precisa ao entrar (ou ao reconectar): nomes, loot, construções.
 func _estado_completo(de: int, c: Cliente) -> void:
 	for outro: Cliente in clientes.values():
 		if outro.pawn == null:
 			continue                    # conexão que ainda não se apresentou (sem nome)
-		send_to(de, Protocol.pack_player_info(outro.id, outro.nome, outro.traje, outro.picareta, outro.planador), true)
+		send_to(de, Protocol.pack_player_info(outro.id, outro.nome, outro.traje, outro.picareta, outro.planador, outro.equipe), true)
 		if outro.peer_id != de:
-			send_to(outro.peer_id, Protocol.pack_player_info(c.id, c.nome, c.traje, c.picareta, c.planador), true)
+			send_to(outro.peer_id, Protocol.pack_player_info(c.id, c.nome, c.traje, c.picareta, c.planador, c.equipe), true)
 	for i in bonecos.size():
 		send_to(de, Protocol.pack_player_info(bonecos[i]["id"], "Boneco %d" % (i + 1)), true)
 	for m in loot.full_state():
@@ -506,6 +520,8 @@ func _reaparecer(c: Cliente) -> void:
 
 func _reviver(c: Cliente) -> void:
 	c.dead = false
+	c.derrubado = false
+	c.pawn.derrubado = false
 	c.vit.reset()
 	c.inv = Inventory.new()
 	c.reload_end = -1.0
@@ -691,7 +707,7 @@ func add_bot(dificuldade: String) -> Cliente:
 	var trajes := Cosmeticos.bot_outfits()
 	c.traje = trajes[_rng_nomes.randi() % trajes.size()]
 	_reaparecer(c)
-	broadcast(Protocol.pack_player_info(c.id, c.nome, c.traje, c.picareta, c.planador), true)
+	broadcast(Protocol.pack_player_info(c.id, c.nome, c.traje, c.picareta, c.planador, c.equipe), true)
 	return c
 
 
@@ -745,6 +761,10 @@ func client_by_id(id: int) -> Cliente:
 ## Volta para a área de espera (partida BR fora de jogo).
 func respawn_lobby(c: Cliente) -> void:
 	c.dead = false
+	c.derrubado = false
+	c.reanimando = 0
+	if c.pawn:
+		c.pawn.derrubado = false
 	_reaparecer(c)
 	c.dirty = true
 

@@ -47,6 +47,9 @@ var _pendentes: Array = []          # InputCmd ainda não confirmados pelo servi
 var _historico: Array = []          # últimas entradas enviadas (redundância)
 var _remotos := {}                  # id -> {"visual": PawnVisual, "amostras": Array, "nome": String}
 var _nomes := {}
+var _equipes := {}                   # id -> equipe (fase 5; 0 = sem equipe)
+var _time := []                      # último S_TEAM: [{"id","hp","shield","state","revive"}]
+var _reanimar_t := 0.0
 var _ultimo_tick := 0
 var _ultimo_tick_t := 0.0
 var _info_t := 0.0
@@ -169,6 +172,9 @@ func _ready() -> void:
 		_nomes[id] = nome
 		match_hud.set_names(_nomes))
 	client.player_outfit.connect(_on_traje)
+	client.player_team.connect(func(id, eq): _equipes[id] = eq)
+	client.downed.connect(_on_derrubado)
+	client.team_state.connect(_on_time)
 	client.match_state.connect(_on_match)
 	client.storm.connect(_on_storm)
 	client.bus.connect(_on_bus)
@@ -232,6 +238,7 @@ func _subir_servidor_local() -> int:
 		cfg["min_jogadores"] = 1
 		cfg["espera_maxima_s"] = 3
 		cfg["bots"] = {"preencher_ate": int(SceneManager.params.get("bots", BotCerebro.config().get("preencher_ate", 16)))}
+		cfg["equipe"] = Equipes.valid_size(int(SceneManager.params.get("equipe", 1)))     # fase 5: duplas/quartetos
 	server = GameServer.new(mundo_srv, 0, "br" if br else "treino", cfg)
 	# partida local: o servidor é deste processo; veste o traje equipado na conta (se houver)
 	var eq: Dictionary = Meta.profile.get("equipped", {})
@@ -332,7 +339,8 @@ func _physics_process(dt: float) -> void:
 		Audio.play_sfx("deslizar", -6.0)
 	if not chao_antes and pawn.grounded and pawn.queda == 0:
 		camera.land(-vy_antes)
-	_prever_tiro(cmd)
+	if not pawn.derrubado:
+		_prever_tiro(cmd)
 	modo_build.physics_step(not _morto and (Input.is_action_pressed("fire") or sampler.touch_fire))
 	_pendentes.append(cmd)
 	if _pendentes.size() > 90:
@@ -394,7 +402,7 @@ func _amostra_remoto(e: Protocol.EntityState, tick: int) -> void:
 		nome.position.y = 2.25
 		nome.modulate = Color("ffc93c") if e.id >= GameServer.DUMMY_ID_BASE else Color.WHITE
 		v.add_child(nome)
-		_remotos[e.id] = {"visual": v, "amostras": [], "rotulo": nome}
+		_remotos[e.id] = {"visual": v, "amostras": [], "rotulo": nome, "id": e.id}
 	var amostras: Array = _remotos[e.id]["amostras"]
 	amostras.append({"tick": tick, "pos": e.position, "vel": e.velocity, "yaw": e.yaw, "flags": e.flags, "weapon": e.weapon,
 			"pitch": e.pitch, "action": e.action, "progress": e.progress, "queda": e.queda})
@@ -410,9 +418,11 @@ const NOME_DISTANCIA_M := 25.0
 ## ônibus e o jogo do Battle Royale, adversários (humanos e bots) não têm nome à
 ## mostra. Na espera, no fim e no treino o nome aparece, mas só de perto.
 ## (Companheiros de time, quando existirem, poderão ter o nome sempre visível.)
-func _mostrar_nome(boneco: bool, pos: Vector3) -> bool:
+func _mostrar_nome(boneco: bool, pos: Vector3, id := 0) -> bool:
 	if boneco:
 		return true
+	if is_teammate(id):
+		return true                 # colega de equipe: nome sempre à mostra (fase 5)
 	var estado: int = _partida.get("estado", Protocol.MATCH_TREINO)
 	if estado == Protocol.MATCH_ONIBUS or estado == Protocol.MATCH_JOGO:
 		return false
@@ -463,6 +473,8 @@ func _remover_remoto(id: int) -> void:
 
 func _process(delta: float) -> void:
 	if pawn:
+		if pawn.derrubado and modo_build.ativo:
+			modo_build.set_active(false)          # derrubado não constrói (fase 5)
 		_atualizar_visual_proprio(delta)
 		_atualizar_aviso()
 		match_hud.yaw = camera.yaw_rad()
@@ -515,7 +527,11 @@ func _interpolar_remotos() -> void:
 		if rotulo.text.is_empty():
 			rotulo.text = _nomes.get(_remotos.find_key(r), "")
 		v.global_position = (anterior["pos"] as Vector3).lerp(proxima["pos"], t)
-		rotulo.visible = _mostrar_nome(proxima["flags"] & Protocol.F_DUMMY != 0, v.global_position)
+		var id_r: int = r.get("id", 0)
+		rotulo.visible = _mostrar_nome(proxima["flags"] & Protocol.F_DUMMY != 0, v.global_position, id_r)
+		if is_teammate(id_r):
+			rotulo.modulate = Color("ff8a8a") if proxima["flags"] & Protocol.F_DOWNED != 0 else Color("8fd3ff")
+		v.set_downed(proxima["flags"] & Protocol.F_DOWNED != 0)
 		var yaw := lerp_angle(anterior["yaw"], proxima["yaw"], t)
 		r["boneco"] = proxima["flags"] & Protocol.F_DUMMY != 0
 		v.visible = proxima["flags"] & Protocol.F_DEAD == 0 and proxima.get("queda", 0) != Pawn.NO_ONIBUS
@@ -566,6 +582,7 @@ func _atualizar_visual_proprio(delta: float) -> void:
 	var atual := combat_hud.current_item()
 	visual.set_held(ItemDB.index_of(atual))
 	visual.update_state(pawn.velocity, pawn.flags(), pawn.yaw)
+	visual.set_downed(pawn.derrubado)
 	visual.set_aim(camera.pitch_rad(), camera.mirando and ItemDB.is_weapon(atual))
 	var agora := Time.get_ticks_msec() / 1000.0
 	var acao: int = _status.get("action", 0)
@@ -779,13 +796,71 @@ func _on_dano(d: Dictionary) -> void:
 		combat_hud.damage_from(pawn.global_position, d["from"], camera.yaw_rad())
 
 
+## Equipes (fase 5) ---------------------------------------------------------
+
+func my_team() -> int:
+	return int(_equipes.get(pawn.entity_id, 0)) if pawn else 0
+
+
+func is_teammate(id: int) -> bool:
+	return pawn != null and id != pawn.entity_id and Equipes.same(my_team(), int(_equipes.get(id, 0)))
+
+
+## Colega derrubado ao alcance para reanimar (pelo snapshot), ou -1.
+func _colega_derrubado_perto(pos: Vector3) -> int:
+	var melhor := -1
+	var melhor_d := Equipes.REANIMAR_RAIO
+	for id in _remotos:
+		if not is_teammate(id):
+			continue
+		var a: Array = _remotos[id]["amostras"]
+		if a.is_empty() or a[a.size() - 1]["flags"] & Protocol.F_DOWNED == 0 or a[a.size() - 1]["flags"] & Protocol.F_DEAD != 0:
+			continue
+		var d := pos.distance_to((_remotos[id]["visual"] as PawnVisual).global_position)
+		if d <= melhor_d:
+			melhor = id
+			melhor_d = d
+	return melhor
+
+
+func _on_time(membros: Array) -> void:
+	_time = membros
+	match_hud.equipe.nomes = _nomes
+	match_hud.equipe.meu_id = pawn.entity_id if pawn else 0
+	match_hud.equipe.set_team(membros)
+
+
+## Alguém ainda de pé (ou derrubado) na minha equipe, além de mim?
+func _equipe_viva() -> bool:
+	for m: Dictionary in _time:
+		if pawn and m["id"] != pawn.entity_id and int(m["state"]) < 2:
+			return true
+	return false
+
+
+func _on_derrubado(d: Dictionary) -> void:
+	var vitima: String = _nomes.get(d["victim"], "?")
+	var quem: String = _nomes.get(d["killer"], "?")
+	var arma := ItemDB.id_of(d["weapon"])
+	var texto := "%s foi derrubado" % vitima if d["killer"] == d["victim"] or arma.is_empty() \
+			else "%s derrubou %s (%s)" % [quem, vitima, ItemDB.display_name(arma)]
+	combat_hud.kill_feed(texto)
+	if pawn and d["victim"] == pawn.entity_id:
+		hud.flash("Você foi derrubado! Rasteje até um colega.", 3.0)
+		Audio.play_sfx("dano", -2.0)
+	elif is_teammate(d["victim"]):
+		hud.flash("%s foi derrubado! Segure %s perto para reanimar." % [vitima, _nome_tecla("interact")], 3.0)
+	elif pawn and d["killer"] == pawn.entity_id:
+		combat_hud.message("Derrubou %s" % vitima)
+
+
 func _on_elim(e: Dictionary) -> void:
 	var vitima: String = _nomes.get(e["victim"], "?")
 	var quem: String = _nomes.get(e["killer"], "?")
 	var arma := ItemDB.id_of(e["weapon"])
 	var na_tormenta: bool = _em_partida() and e["killer"] == e["victim"]
-	var texto := "%s saiu do mapa" % vitima if e["killer"] == e["victim"] or arma.is_empty() \
-			else "%s eliminou %s (%s)" % [quem, vitima, ItemDB.display_name(arma)]
+	var texto := "%s saiu do mapa" % vitima if e["killer"] == e["victim"] \
+			else ("%s eliminou %s" % [quem, vitima] if arma.is_empty() else "%s eliminou %s (%s)" % [quem, vitima, ItemDB.display_name(arma)])
 	if na_tormenta:
 		texto = "%s foi pego pela Tormenta" % vitima
 	combat_hud.kill_feed(texto)
@@ -798,6 +873,10 @@ func _on_elim(e: Dictionary) -> void:
 		if _em_partida():
 			combat_hud.show_eliminated("Eliminado por %s" % quem if e["killer"] != e["victim"] else ("Eliminado pela Tormenta" if na_tormenta else "Você caiu!"))
 			_assistindo = e["killer"] if e["killer"] != e["victim"] else -1
+			for m: Dictionary in _time:
+				if m["id"] != pawn.entity_id and int(m["state"]) < 2:
+					_assistindo = m["id"]         # equipe: assiste um colega
+					break
 		else:
 			combat_hud.show_eliminated("Eliminado por %s\nReaparecendo…" % quem if e["killer"] != e["victim"] else "Você caiu!\nReaparecendo…")
 
@@ -898,6 +977,20 @@ func _atualizar_aviso() -> void:
 	var pos := pawn.global_position
 	var tecla := _nome_tecla("interact")
 	var segurando := Input.is_action_pressed("interact") or sampler.touch_interact
+	if pawn.derrubado:
+		combat_hud.set_world_prompt(Vector2.ZERO, "", "")
+		chests.highlight(-1)
+		combat_hud.set_prompt("Derrubado: rasteje até um colega")
+		return
+	var colega := _colega_derrubado_perto(pos)
+	if colega >= 0:
+		_reanimar_t = _reanimar_t + get_process_delta_time() if segurando else 0.0
+		var vr: PawnVisual = _remotos[colega]["visual"]
+		_balao(cam, vr.global_position + Vector3(0, 0.9, 0), tecla, "Reanimar %s" % _nomes.get(colega, "colega"),
+				clampf(_reanimar_t / Equipes.REANIMAR_S, 0.0, 1.0) if segurando else 0.0, Color("8fd3ff"))
+		chests.highlight(-1)
+		return
+	_reanimar_t = 0.0
 	var bau := _bau_proximo(pos)
 	chests.highlight(bau)
 	if bau >= 0:
@@ -1282,6 +1375,8 @@ func _on_match(m: Dictionary) -> void:
 				hud.flash("Embarque! Salte do ônibus quando quiser.", 3.0)
 			Protocol.MATCH_ESPERA:
 				match_hud.eliminacoes = 0
+				_time = []
+				match_hud.equipe.clear()
 				entregas.clear()
 				explosivos.clear()
 				tormenta.clear()
@@ -1299,7 +1394,10 @@ func _on_result(r: Dictionary) -> void:
 	resultado = r
 	combat_hud.show_eliminated("")
 	var meu := pawn.entity_id if pawn else -1
-	var venceu: bool = meu > 0 and r["vencedor"] == meu
+	var venceu: bool = meu > 0 and int(r["vencedor"]) != 0 and (r["vencedor"] == meu or int(r["colocacao"]) == 1)
+	if int(r["vencedor"]) == 0 and _equipe_viva():
+		hud.flash("Sua equipe continua! Assistindo um colega.", 3.0)
+		return                       # a tela de resultado vem no fim da partida
 	var traje: String = _cosmeticos.get(meu, {}).get("traje", "")
 	if traje.is_empty():
 		traje = Cosmeticos.default_outfit()
@@ -1338,7 +1436,8 @@ func _jogar_de_novo() -> void:
 			client.close()
 		if server:
 			server.stop()
-		SceneManager.go("game", {"modo": "br_local", "bots": SceneManager.params.get("bots", BotCerebro.config().get("preencher_ate", 16))})
+		SceneManager.go("game", {"modo": "br_local", "bots": SceneManager.params.get("bots", BotCerebro.config().get("preencher_ate", 16)),
+				"equipe": SceneManager.params.get("equipe", 1)})
 		return
 	_sair({"jogar_de_novo": true})
 
