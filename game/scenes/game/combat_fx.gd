@@ -346,6 +346,16 @@ func damage_number(pos: Vector3, dano: int, cabeca: bool, escudo: bool) -> void:
 	l.global_position = pos + Vector3(randf_range(-0.2, 0.2), 0.3, 0)
 	l.visible = true
 	_num_tempo[i] = VIDA_NUMERO
+	# "pulo" de desenho animado: nasce grande e assenta (crítico na cabeça, maior)
+	var pico := 1.9 if cabeca else 1.45
+	l.scale = Vector3.ONE * pico
+	if l.has_meta("tw"):
+		var velho: Tween = l.get_meta("tw")
+		if velho and velho.is_valid():
+			velho.kill()
+	var tw := l.create_tween()
+	tw.tween_property(l, "scale", Vector3.ONE * (1.15 if cabeca else 1.0), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	l.set_meta("tw", tw)
 
 
 ## Traçantes em voo (testes/diagnóstico).

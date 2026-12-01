@@ -916,3 +916,10 @@ Rede: protocolo 15. Detalhes em `GAME_DESIGN.md` (fase 5).
 - ✅ **Granadas** (`BotCerebro._granada`): em combate, com o inimigo a 7..20 m escondido (fora da vista), agachado ou parado, o bot troca para a Estouro, mira e arremessa. A chance vem da dificuldade (`granadas` em `data/bots.json`: 0,15 / 0,35 / 0,6), com um sorteio a cada 2,5 a 4 s e 7 a 11 s entre granadas. A mira (`aim_simulated`) parte da balística e corrige a distância simulando o voo de verdade, com quiques e rolagem; erra menos de 1 m de 10 a 19 m.
 - ✅ **Entregas aéreas**: um bot sem tiroteio por perto vai até uma entrega pousada a até 120 m e segura Interagir até abrir.
 - ✅ Teste novo: `test_bots_granada`. Print: `docs/art/bots_granada_1.11.0.jpg` (`tests/capturar_bots_granada.gd`).
+
+## v1.12.0 — redesign: efeitos e HUD
+
+- ✅ **Bússola** (`ui/hud/bussola.gd`) no topo: pontos cardeais (N, NE, L, SE, S, SO, O, NO), marcas a cada 15°, rumo em graus. Marcadores para colegas (bolinha azul com a inicial; vermelha se derrubado), entregas aéreas fechadas (losango dourado) e zona segura (círculo branco, só fora dela), com a distância. Fora do campo, o marcador encosta na borda do lado certo. No celular fica à direita do ping.
+- ✅ **Vida e escudo** com ícone (cruz e escudo) e divisões a cada 25. **Munição** num selo, que some com a picareta na mão.
+- ✅ **Números de dano** com "pulo" de desenho animado: nascem grandes e assentam. Na cabeça, maiores.
+- ✅ Dica de teclas e mensagens descem para dar lugar à bússola. Teste novo: `tests/unit/test_bussola.gd`. Print: `docs/art/hud_1.12.0.jpg`.
