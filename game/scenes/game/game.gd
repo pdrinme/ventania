@@ -785,6 +785,8 @@ func _on_hit(h: Dictionary) -> void:
 	combat_hud.hit_marker(cabeca, matou)
 	Audio.play_sfx("acerto_cabeca" if cabeca else "acerto", -3.0)
 	fx.damage_number(h["pos"], h["damage"], cabeca, h["flags"] & Protocol.HIT_SHIELD != 0)
+	if _remotos.has(h["target"]):
+		(_remotos[h["target"]]["visual"] as PawnVisual).hurt()
 	if h["flags"] & Protocol.HIT_SHIELD_BREAK != 0:
 		Audio.play_sfx("escudo_quebrou", -2.0)
 		fx.shield_break(h["pos"])
@@ -795,6 +797,8 @@ func _on_hit(h: Dictionary) -> void:
 ## Levou dano: flash, som, tremor proporcional e seta apontando de onde veio.
 func _on_dano(d: Dictionary) -> void:
 	combat_hud.damage_flash()
+	if visual:
+		visual.hurt()
 	Audio.play_sfx("dano", -4.0)
 	camera.shake(clampf(float(d["damage"]) / 60.0, 0.12, 0.6))
 	if pawn:

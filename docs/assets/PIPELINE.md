@@ -153,6 +153,23 @@ python3.13 -m venv .venv-bpy
 .venv-bpy/bin/python tools/assets/blender/export_glb.py --blend <arquivo.blend> --categoria <cat> --id <id>
 ```
 
+### Personagens v2 (v1.14.0): esculpidos por código
+
+Os trajes refeitos na 1.14 saem de `tools/assets/personagens_v2/` e não de modelagem à mão:
+
+| Arquivo | Papel |
+|---|---|
+| `sdf.py` | formas com distância assinada (esfera, elipsoide, cápsula, caixa, toro, cilindro) unidas com suavidade; cada forma tem material e osso |
+| `esqueleto.py` | esqueleto v2: nomes humanoides da Godot + `UpperChest`, dedos (`Thumb1/2`, `Index1/2`, `Fingers1/2`), `Toes` e cadeias `Sec_<nome>_<i>` (cachecol, rabo, capa, pluma) que a Godot balança com `SpringBoneSimulator3D` |
+| `corpo.py` | tipos de corpo (herói, ágil, pesado, magro, colosso) e peças: tronco, cabeça, braços, mãos com dedos, pernas, calçados |
+| `escultura.py` | marching cubes → Decimate (rosto e mãos preservados) → pesos calculados do volume → UV com a ilha do rosto no canto → textura assada |
+| `textura.py` | padrões (tecido, jeans, tricô, metal, listras…), AO, linhas de tinta e o rosto em 4 expressões (normal, piscando, esforço, dor) |
+| `animacao.py` | todos os clipes por código: FK + IK de perna com calcanhar/ponta, pés plantados, curvas Catmull-Rom com atraso por parte do corpo, estilo por skin e variações de idle |
+| `skins.py` | uma função por traje: proporções, roupas, rosto, cores e estilo de animação |
+| `gerar.py` | gera tudo: `.venv-bpy/bin/python tools/assets/personagens_v2/gerar.py [ids] [--sem-anim]` |
+
+Dependências extras no `.venv-bpy`: `numpy`, `scikit-image`, `scipy`, `pillow`. Cada traje leva ~30 s, sai com ~8 000 triângulos, 1 material (`MP_<id>`) e 1 textura de 1024 px. Na importação, `post_import.gd` troca `MP_*` pelo shader `toon_personagem.gdshader` (contorno como `next_pass`) e o jogo troca a expressão pelo uniform `expressao`. Captura: `tests/capturar_v2.gd`.
+
 ## 7. Testes do pipeline
 
 ```bash
