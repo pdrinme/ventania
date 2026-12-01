@@ -141,11 +141,16 @@ class TestPartidas(unittest.TestCase):
             conv = [e for e in a.eventos(tb) if e["type"] == "invite"][-1]["data"]["id"]
             a.chamar("/v1/party/respond", {"invite": conv, "accept": True}, tb)
             self.assertEqual(a.chamar("/v1/match/queue", {}, tb)[0], 403)      # não é líder
-            self.assertEqual(a.chamar("/v1/match/queue", {}, ta)[1]["state"], "fila")   # sem servidor: espera
-            a.heartbeat(24801, state="jogo")              # em jogo: não serve
-            a.heartbeat(24800, humans=15)                 # sem vaga para 2
-            self.assertEqual(a.chamar("/v1/party", token=ta)[1]["state"], "fila")
-            st, ordem = a.heartbeat(24802, humans=3)      # serve
+            self.assertEqual(a.chamar("/v1/match/queue", {}, ta)[0], 409)      # 2 pessoas não cabem no solo
+            a.chamar("/v1/party/mode", {"mode": "br_duplas"}, ta)
+            grupo = a.chamar("/v1/match/queue", {}, ta)[1]
+            self.assertEqual((grupo["state"], grupo["team_size"], grupo["mode_available"]), ("fila", 2, False))  # sem servidor: espera
+            a.heartbeat(24801, mode="br_duplas", state="jogo")   # em jogo: não serve
+            a.heartbeat(24800, mode="br_duplas", humans=15)      # sem vaga para 2
+            a.heartbeat(24803, humans=0)                         # solo: modo errado
+            grupo = a.chamar("/v1/party", token=ta)[1]
+            self.assertEqual((grupo["state"], grupo["mode_available"]), ("fila", True))
+            st, ordem = a.heartbeat(24802, mode="br_duplas", humans=3)      # serve
             grupo = a.chamar("/v1/party", token=ta)[1]
             self.assertEqual(grupo["state"], "partida")
             self.assertEqual(grupo["match"]["port"], 24802)
@@ -153,14 +158,29 @@ class TestPartidas(unittest.TestCase):
                 ev = [e for e in a.eventos(tok) if e["type"] == "match_found"][-1]["data"]
                 self.assertEqual(ev["port"], 24802)
                 t = verificar("segredo-de-teste", ev["ticket"])
-                self.assertEqual((t["acc"], t["name"], t["port"]), (conta, nome, 24802))
+                self.assertEqual((t["acc"], t["name"], t["port"], t["grp"]), (conta, nome, 24802, grupo["id"]))
                 self.assertIsNone(verificar("outro-segredo", ev["ticket"]))
             # as 2 vagas ficam reservadas e o servidor sabe que tem gente chegando
-            self.assertEqual(a.heartbeat(24802, humans=3)[1]["pending"], 2)
-            self.assertEqual(a.heartbeat(24802, humans=5, accounts=[ia, ib])[1]["pending"], 0)
+            self.assertEqual(a.heartbeat(24802, mode="br_duplas", humans=3)[1]["pending"], 2)
+            self.assertEqual(a.heartbeat(24802, mode="br_duplas", humans=5, accounts=[ia, ib])[1]["pending"], 0)
             salas = {r["port"]: r for r in a.chamar("/v1/rooms", token=ta)[1]["rooms"]}
             self.assertEqual(salas[24802]["humans"], 5)
             self.assertEqual(a.chamar("/v1/match/left", {}, tb)[1]["state"], "lobby")
+
+    def test_fila_separa_os_modos(self):
+        with ServidorDeTeste(CFG) as s:
+            a = Api(s)
+            contas = [a.conta(n) for n in ("Caio", "Duda", "Edu")]
+            a.heartbeat(24800, mode="br")
+            a.heartbeat(24801, mode="br_duplas")
+            a.heartbeat(24802, mode="br_quartetos")
+            self.assertEqual(a.chamar("/v1/party/mode", {"mode": "br_trios"}, contas[0][0])[0], 400)
+            for (tok, _), modo, porta in zip(contas, ("br", "br_duplas", "br_quartetos"), (24800, 24801, 24802)):
+                a.chamar("/v1/party/mode", {"mode": modo}, tok)
+                grupo = a.chamar("/v1/match/queue", {}, tok)[1]
+                self.assertEqual(grupo["state"], "partida")
+                self.assertEqual(grupo["match"]["port"], porta)
+                self.assertEqual(grupo["match"]["mode"], modo)
 
     def test_sala_privada_com_codigo(self):
         with ServidorDeTeste(CFG) as s:

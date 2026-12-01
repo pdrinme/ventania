@@ -5,12 +5,14 @@ extends Control
 ## offline continuam funcionando.
 
 const MODOS := [
-	{"id": "br_online", "titulo": "Battle Royale", "sub": "Ilha Ventania · até 16 jogadores com bots", "online": true, "meta": "br"},
+	{"id": "br_online", "titulo": "Battle Royale solo", "sub": "Online · todos contra todos, bots completam", "online": true, "meta": "br", "equipe": 1},
+	{"id": "br_online_duplas", "titulo": "Battle Royale em dupla", "sub": "Online · seu grupo junto, até 8 duplas", "online": true, "meta": "br_duplas", "equipe": 2},
+	{"id": "br_online_quartetos", "titulo": "Battle Royale em quarteto", "sub": "Online · seu grupo junto, até 4 quartetos", "online": true, "meta": "br_quartetos", "equipe": 4},
 	{"id": "privada", "titulo": "Sala privada", "sub": "Só com código · você decide quando começa", "online": true, "meta": "br"},
 	{"id": "treino_online", "titulo": "Campo de treino online", "sub": "Treino livre com o grupo", "online": true, "meta": "treino"},
-	{"id": "br_local", "titulo": "Battle Royale solo", "sub": "Offline · você contra 15 bots", "online": false},
-	{"id": "br_local_duplas", "titulo": "Battle Royale em dupla", "sub": "Offline · você e um bot contra 7 duplas", "online": false, "equipe": 2},
-	{"id": "br_local_quartetos", "titulo": "Battle Royale em quarteto", "sub": "Offline · você e 3 bots contra 3 quartetos", "online": false, "equipe": 4},
+	{"id": "br_local", "titulo": "Battle Royale offline", "sub": "Offline · você contra 15 bots", "online": false},
+	{"id": "br_local_duplas", "titulo": "Dupla offline", "sub": "Offline · você e um bot contra 7 duplas", "online": false, "equipe": 2},
+	{"id": "br_local_quartetos", "titulo": "Quarteto offline", "sub": "Offline · você e 3 bots contra 3 quartetos", "online": false, "equipe": 4},
 	{"id": "local", "titulo": "Campo de treino", "sub": "Offline · bonecos e baús", "online": false},
 	{"id": "direto", "titulo": "Servidor por endereço", "sub": "IP:porta em Configurações → Rede", "online": false},
 ]
@@ -106,7 +108,9 @@ func _process(_dt: float) -> void:
 	if _busca.visible:
 		_busca.modulate.a = 0.72 + 0.28 * sin(Time.get_ticks_msec() / 1000.0 * 4.0)    # pulsa enquanto procura
 	if _busca.visible and Meta.party.get("state", "") == "fila":
-		_busca_txt.text = "PROCURANDO PARTIDA  %s" % _relogio(Time.get_ticks_msec() / 1000.0 - _busca_ini)
+		var sem_sala: bool = not Meta.party.get("mode_available", true)
+		_busca_txt.text = ("SEM SALA DESSE MODO NO SERVIDOR  %s" if sem_sala else "PROCURANDO PARTIDA  %s") % \
+				_relogio(Time.get_ticks_msec() / 1000.0 - _busca_ini)
 
 
 var _busca_ini := 0.0
@@ -304,7 +308,24 @@ func _modo() -> Dictionary:
 	for m in MODOS:
 		if m["id"] == _modo_id:
 			return m
-	return MODOS[3]
+	return MODOS.filter(func(x): return x["id"] == "br_local")[0]
+
+
+## Modo do menu que corresponde ao modo do grupo no meta-servidor ("" se nenhum).
+static func mode_for_party(meta_modo: String) -> String:
+	for m in MODOS:
+		if m["online"] and m.get("meta", "") == meta_modo and m["id"] != "privada":
+			return m["id"]
+	return ""
+
+
+## Aviso do lobby quando o grupo não cabe no modo escolhido ("" se cabe).
+static func size_warning(modo: Dictionary, pessoas: int) -> String:
+	var cabe := int(modo.get("equipe", 4))
+	if not modo["online"] or pessoas <= cabe:
+		return ""
+	return "Grupo de %d: escolha dupla ou quarteto" % pessoas if cabe == 1 \
+			else "Grupo de %d: escolha quarteto" % pessoas
 
 
 func _online() -> bool:
@@ -348,15 +369,24 @@ func _atualizar() -> void:
 	var pedidos: int = Meta.friends.get("incoming", []).size()
 	_amigos_badge.text = str(pedidos)
 	_amigos_badge.visible = pedidos > 0 and _online()
-	# modo
+	# modo (quem não é líder vê o modo que o líder escolheu)
+	var membros: Array = Meta.party.get("members", []) if _online() else []
+	if _online() and membros.size() > 1 and not Meta.is_leader():
+		var do_grupo := mode_for_party(str(Meta.party.get("mode", "")))
+		if not do_grupo.is_empty() and _modo_id != "privada":
+			_modo_id = do_grupo
 	var m := _modo()
 	if m["online"] and not _online():
 		_modo_id = "br_local"
 		m = _modo()
 	_modo_titulo.text = m["titulo"]
-	_modo_sub.text = m["sub"]
+	var aviso := size_warning(m, membros.size())
+	_modo_sub.text = aviso if not aviso.is_empty() else m["sub"]
+	if aviso.is_empty():
+		_modo_sub.remove_theme_color_override("font_color")
+	else:
+		_modo_sub.add_theme_color_override("font_color", VentaniaTheme.AMARELO)
 	# grupo
-	var membros: Array = Meta.party.get("members", []) if _online() else []
 	var eu := int(Meta.account.get("id", 0))
 	var ordem: Array = membros.filter(func(x): return int(x["id"]) == eu) + membros.filter(func(x): return int(x["id"]) != eu)
 	for i in POS_GRUPO.size():
@@ -564,7 +594,7 @@ func _abrir_modos() -> void:
 	for m in MODOS:
 		var b := Button.new()
 		b.theme_type_variation = "BotaoPrimario" if m["id"] == _modo_id else "Button"
-		b.custom_minimum_size = Vector2(340, 96)
+		b.custom_minimum_size = Vector2(340, 86)
 		b.add_theme_font_size_override("font_size", 22)
 		b.text = m["titulo"]
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -589,6 +619,11 @@ func _abrir_modos() -> void:
 			Audio.play_ui("clique")
 			_modo_id = id
 			_fechar_modal()
+			# o líder avisa o grupo na hora (os colegas veem o modo escolhido)
+			var meta_modo: String = _modo().get("meta", "")
+			if _online() and Meta.is_leader() and id != "privada" and not meta_modo.is_empty() \
+					and Meta.party.get("state", "") == "lobby" and Meta.party.get("mode", "") != meta_modo:
+				Meta.set_mode(meta_modo)
 			_atualizar())
 		grade.add_child(b)
 		if primeiro == null or m["id"] == _modo_id:

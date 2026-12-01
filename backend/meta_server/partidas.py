@@ -7,6 +7,10 @@
 - Fila: o líder põe o grupo na fila; a cada segundo, cada grupo da fila vai para
   a sala pública em espera, do mesmo modo e com vagas, que tiver mais gente
   (as vagas ficam reservadas por 90 s). Os bots completam a partida.
+- Modos: solo ("br"), duplas e quartetos. Cada sala anuncia o próprio modo
+  (o servidor de partida fixa o tamanho da equipe por sala). O grupo não pode
+  ser maior que a equipe do modo, e o ticket leva o id do grupo ("grp") para
+  o servidor de partida pôr o grupo inteiro na mesma equipe.
 - Ticket: cada integrante recebe um ticket assinado (HMAC-SHA256 com o segredo)
   com conta, nome, porta da sala e validade. O servidor de partida confere o
   ticket no HELLO e usa o nome dele: o cliente não escolhe quem é.
@@ -21,6 +25,7 @@ import secrets
 import time
 
 from .http import HttpError
+from .social import MODOS, TAMANHO_EQUIPE
 
 SALA_VIVA_S = 10.0
 RESERVA_S = 90.0
@@ -87,6 +92,7 @@ class Partidas:
         self.fila: list = []                     # grupos, por ordem de chegada
         self.equipados_de = lambda conta: {}     # App liga à progressão (cosméticos vão no ticket)
         social.ao_mudar_grupo = self._grupo_mudou
+        social.modo_disponivel = self.tem_sala
 
     # ---------- servidores ----------
     def heartbeat(self, segredo_recebido: str, ip: str, d: dict) -> dict:
@@ -101,7 +107,7 @@ class Partidas:
         s = self.salas.get(chave) or Sala(chave)
         self.salas[chave] = s
         s.host, s.port = host, porta
-        s.modo = d.get("mode", "br") if d.get("mode") in ("br", "treino") else "br"
+        s.modo = d.get("mode") if d.get("mode") in MODOS else "br"
         s.estado = d.get("state") if d.get("state") in ESTADOS else "espera"
         s.humanos = max(0, int(d.get("humans", 0)))
         s.max = max(1, int(d.get("max", 16)))
@@ -119,13 +125,17 @@ class Partidas:
         self.combinar()
         return resp
 
+    def tem_sala(self, modo: str) -> bool:
+        """Alguma sala pública viva deste modo (para o lobby avisar quando não há)."""
+        return any(s.viva() and not s.codigo and s.modo == modo for s in self.salas.values())
+
     def lista_salas(self) -> list:
         return [s.publica() for s in self.salas.values() if s.viva()]
 
     # ---------- tickets ----------
-    def ticket(self, conta: int, sala: Sala) -> str:
+    def ticket(self, conta: int, sala: Sala, grupo: str = "") -> str:
         return assinar(self.segredo, {"acc": conta, "name": self.contas.nome(conta), "port": sala.port,
-                                      "priv": bool(sala.codigo), **self._cosmeticos(conta),
+                                      "priv": bool(sala.codigo), "grp": grupo, **self._cosmeticos(conta),
                                       "exp": int(time.time()) + self.ticket_ttl_s, "n": secrets.token_hex(4)})
 
     def _cosmeticos(self, conta: int) -> dict:
@@ -139,7 +149,7 @@ class Partidas:
         g.estado = "partida"
         g.partida = {"host": sala.host, "port": sala.port, "mode": sala.modo, "private_code": sala.codigo}
         for m in g.membros:
-            self.ev.emitir(m, "match_found", {**g.partida, "ticket": self.ticket(m, sala)})
+            self.ev.emitir(m, "match_found", {**g.partida, "ticket": self.ticket(m, sala, g.id)})
         self.social._avisar_grupo(g)
 
     # ---------- fila ----------
@@ -149,6 +159,10 @@ class Partidas:
             raise HttpError(403, "Só o líder começa a busca.")
         if g.estado == "partida":
             raise HttpError(409, "O grupo já está numa partida.")
+        cabe = TAMANHO_EQUIPE.get(g.modo, 1)
+        if len(g.membros) > cabe:
+            nomes = {1: "solo", 2: "duplas", 4: "quartetos"}
+            raise HttpError(409, f"O grupo tem {len(g.membros)} pessoas: escolha um modo com equipes maiores que {nomes.get(cabe, cabe)}.")
         if g.estado != "fila":
             g.estado = "fila"
             g.fila_desde = time.monotonic()

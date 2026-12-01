@@ -18,7 +18,9 @@ GRUPO_MAX = 4
 CONVITE_TTL_S = 300
 ONLINE_S = 45          # sem pedidos há mais que isso = offline
 EVENTOS_GUARDADOS = 100
-MODOS = ("br", "treino")
+MODOS = ("br", "br_duplas", "br_quartetos", "treino")
+# tamanho da equipe de cada modo (treino: livre, sem equipes)
+TAMANHO_EQUIPE = {"br": 1, "br_duplas": 2, "br_quartetos": 4, "treino": GRUPO_MAX}
 
 
 class Eventos:
@@ -77,6 +79,7 @@ class Social:
         self.grupo_de: dict[int, Grupo] = {}
         self.convites: dict[str, dict] = {}    # id -> {de, para, grupo, expira}
         self.ao_mudar_grupo = None             # callback (grupo) — o matchmaking cancela a fila
+        self.modo_disponivel = lambda modo: True   # o matchmaking diz se há sala deste modo
         self.traje_de = lambda conta: ""       # App liga à progressão (lobby mostra o traje de cada um)
 
     # ---------- presença ----------
@@ -191,7 +194,8 @@ class Social:
         return {"id": g.id, "leader": g.lider, "mode": g.modo, "state": g.estado,
                 "members": [{**self.contas.publica(m), "leader": m == g.lider, "traje": self.traje_de(m)} for m in g.membros],
                 "queue_s": int(time.monotonic() - g.fila_desde) if g.estado == "fila" else 0,
-                "match": g.partida}
+                "match": g.partida, "team_size": TAMANHO_EQUIPE.get(g.modo, 1),
+                "mode_available": bool(self.modo_disponivel(g.modo))}
 
     def _avisar_grupo(self, g: Grupo) -> None:
         d = self.grupo_dict(g)
