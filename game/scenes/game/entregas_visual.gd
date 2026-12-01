@@ -83,6 +83,15 @@ func count() -> int:
 	return _lista.size()
 
 
+## Entregas ainda fechadas (para a bússola): posições.
+func closed_positions() -> Array:
+	var out := []
+	for e: Dictionary in _lista.values():
+		if not e["aberta"]:
+			out.append(e["pos"])
+	return out
+
+
 func clear() -> void:
 	for e in _lista.values():
 		(e["no"] as Node3D).queue_free()

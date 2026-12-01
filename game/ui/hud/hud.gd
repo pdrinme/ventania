@@ -52,7 +52,7 @@ func _ready() -> void:
 
 	_mensagem = Label.new()
 	_mensagem.theme_type_variation = "Subtitulo"
-	_mensagem.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 90)
+	_mensagem.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 116)   # abaixo da bússola e da dica
 	_mensagem.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_mensagem.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mensagem.add_theme_color_override("font_outline_color", Color("24252c"))
@@ -134,7 +134,7 @@ func device_changed(d: String) -> void:
 ## Ping no canto superior esquerdo (PC) ou ao lado do minimapa (toque).
 func set_touch_layout(toque: bool) -> void:
 	# dica de teclas (só PC): no alto, centralizada, longe da barra de itens
-	HudLayout.pin(_dica, 0.5, 0.0, 0, HudLayout.MARGEM + 34, 0, 1)
+	HudLayout.pin(_dica, 0.5, 0.0, 0, HudLayout.MARGEM + 76, 0, 1)      # abaixo da bússola
 	_info.position = Vector2(HudLayout.MARGEM + HudLayout.MAPA_TOQUE + 12, HudLayout.MARGEM) if toque else Vector2(HudLayout.MARGEM, HudLayout.MARGEM)
 
 

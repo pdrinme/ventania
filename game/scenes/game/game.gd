@@ -50,6 +50,8 @@ var _nomes := {}
 var _equipes := {}                   # id -> equipe (fase 5; 0 = sem equipe)
 var _time := []                      # último S_TEAM: [{"id","hp","shield","state","revive"}]
 var _reanimar_t := 0.0
+var bussola: Bussola
+var _bussola_t := 0.0
 var _ultimo_tick := 0
 var _ultimo_tick_t := 0.0
 var _info_t := 0.0
@@ -119,6 +121,8 @@ func _ready() -> void:
 	combat_hud = CombatHud.new()
 	combat_hud.theme = tema
 	camada.add_child(combat_hud)
+	bussola = Bussola.new()
+	camada.add_child(bussola)
 	combat_hud.slot_tapped.connect(func(i): sampler.select_slot(i))
 	modo_build = BuildMode.new()
 	modo_build.jogo = self
@@ -472,6 +476,7 @@ func _remover_remoto(id: int) -> void:
 
 
 func _process(delta: float) -> void:
+	_atualizar_bussola(delta)
 	if pawn:
 		if pawn.derrubado and modo_build.ativo:
 			modo_build.set_active(false)          # derrubado não constrói (fase 5)
@@ -794,6 +799,39 @@ func _on_dano(d: Dictionary) -> void:
 	camera.shake(clampf(float(d["damage"]) / 60.0, 0.12, 0.6))
 	if pawn:
 		combat_hud.damage_from(pawn.global_position, d["from"], camera.yaw_rad())
+
+
+## Bússola: rumo da câmera a cada quadro; marcadores (colegas, entregas, zona) 5x/s.
+func _atualizar_bussola(delta: float) -> void:
+	if bussola == null:
+		return
+	bussola.visible = pawn != null and not hud.is_paused() and (not _morto or _assistindo >= 0) \
+			and pawn.queda != Pawn.NO_ONIBUS and not match_hud.result_visible()
+	if not bussola.visible:
+		return
+	bussola.yaw = camera.yaw_rad()
+	_bussola_t += delta
+	if _bussola_t < 0.2:
+		return
+	_bussola_t = 0.0
+	var de: Vector3 = camera.alvo.global_position if camera.alvo else pawn.global_position
+	var ms := []
+	for id in _remotos:
+		if not is_teammate(id):
+			continue
+		var v: PawnVisual = _remotos[id]["visual"]
+		if not v.visible:
+			continue
+		ms.append({"rumo": Bussola.bearing(de, v.global_position), "tipo": "colega", "texto": _nomes.get(id, "?"),
+				"cor": Color("ff6b6b") if v.derrubado else Color("8fd3ff"), "dist": de.distance_to(v.global_position)})
+	for p: Vector3 in entregas.closed_positions():
+		ms.append({"rumo": Bussola.bearing(de, p), "tipo": "entrega", "cor": Color("ffd23c"), "dist": de.distance_to(p)})
+	if tormenta.active() and tormenta.is_outside(de):
+		var z: Array = tormenta.current()
+		var c3 := Vector3((z[0] as Vector2).x, de.y, (z[0] as Vector2).y)
+		ms.append({"rumo": Bussola.bearing(de, c3), "tipo": "zona", "cor": Color.WHITE,
+				"dist": maxf(0.0, de.distance_to(c3) - float(z[1]))})
+	bussola.marcadores = ms
 
 
 ## Equipes (fase 5) ---------------------------------------------------------
@@ -1172,7 +1210,7 @@ func _atualizar_toque(d: String) -> void:
 	if toque != _layout_toque or not _layout_feito:
 		_layout_toque = toque
 		_layout_feito = true
-		for h in [combat_hud, build_hud, match_hud, hud]:
+		for h in [combat_hud, build_hud, match_hud, hud, bussola]:
 			if h and h.has_method("set_touch_layout"):
 				h.set_touch_layout.call_deferred(toque)
 	if combat_hud:

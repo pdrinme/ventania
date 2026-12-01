@@ -68,9 +68,9 @@ func _ready() -> void:
 	_vit = vit
 	vit.add_theme_constant_override("separation", 9)
 	_escudo = _barra(AZUL, 20, true)
-	vit.add_child(_escudo)
+	vit.add_child(_linha_vital("escudo", _escudo, AZUL))
 	_vida = _barra(VERDE, 26, true)
-	vit.add_child(_vida)
+	vit.add_child(_linha_vital("vida", _vida, VERDE))
 	_vida_txt = Label.new()
 	_vida_txt.theme_type_variation = "Pequeno"
 	_contorno(_vida_txt)
@@ -116,6 +116,12 @@ func _ready() -> void:
 	_municao = Label.new()
 	_municao.theme_type_variation = "Subtitulo"
 	_contorno(_municao)
+	var selo := VentaniaTheme._caixa(Color(VentaniaTheme.NOITE, 0.8), 12, VentaniaTheme.TINTA, 2, 0)
+	selo.content_margin_left = 14
+	selo.content_margin_right = 14
+	selo.content_margin_top = 0
+	selo.content_margin_bottom = 2
+	_municao.add_theme_stylebox_override("normal", selo)
 	_municao.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 172)
 	_municao.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_municao.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -192,8 +198,8 @@ func _ready() -> void:
 	_faixa_elim.add_theme_font_size_override("font_size", 30)
 	_contorno(_faixa_elim)
 	_faixa_elim.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_faixa_elim.anchor_top = 0.2
-	_faixa_elim.anchor_bottom = 0.2
+	_faixa_elim.anchor_top = 0.235
+	_faixa_elim.anchor_bottom = 0.235
 	_faixa_elim.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_faixa_elim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_faixa_elim.visible = false
@@ -239,6 +245,54 @@ func _barra(cor: Color, altura: int, com_numero := false) -> ProgressBar:
 	return p
 
 
+## Barra de vida/escudo com ícone à esquerda (cruz / escudo) e divisões a cada 25.
+func _linha_vital(tipo: String, barra: ProgressBar, cor: Color) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ic := Control.new()
+	ic.custom_minimum_size = Vector2(30, barra.custom_minimum_size.y)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ic.draw.connect(func(): _icone_vital(ic, tipo, cor))
+	h.add_child(ic)
+	barra.custom_minimum_size.x = 226
+	h.add_child(barra)
+	var div := Control.new()
+	div.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	div.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	div.draw.connect(func():
+		for k in [0.25, 0.5, 0.75]:
+			var x: float = div.size.x * k
+			div.draw_line(Vector2(x, 3), Vector2(x, div.size.y - 3), Color(VentaniaTheme.TINTA, 0.55), 2.0))
+	barra.add_child(div)
+	barra.move_child(div, 0)
+	return h
+
+
+func _icone_vital(ic: Control, tipo: String, cor: Color) -> void:
+	var c := ic.size * 0.5
+	var r := minf(ic.size.x, ic.size.y) * 0.5 - 1.0
+	if tipo == "vida":
+		# cruz gorda com contorno
+		var b := r * 0.36
+		for borda in [true, false]:
+			var e := 3.0 if borda else 0.0
+			var col := VentaniaTheme.TINTA if borda else cor
+			ic.draw_rect(Rect2(c.x - b - e, c.y - r - e + 2, (b + e) * 2, (r + e) * 2 - 4), col)
+			ic.draw_rect(Rect2(c.x - r - e + 2, c.y - b - e, (r + e) * 2 - 4, (b + e) * 2), col)
+		ic.draw_rect(Rect2(c.x - b, c.y - r + 2, b * 0.7, r * 0.6), Color(1, 1, 1, 0.35))
+	else:
+		# escudo: topo reto, ponta embaixo
+		var pts := PackedVector2Array([c + Vector2(-r * 0.85, -r * 0.8), c + Vector2(r * 0.85, -r * 0.8), c + Vector2(r * 0.8, r * 0.1),
+				c + Vector2(0, r), c + Vector2(-r * 0.8, r * 0.1)])
+		var fora := PackedVector2Array()
+		for q in pts:
+			fora.append(c + (q - c) * 1.22)
+		ic.draw_colored_polygon(fora, VentaniaTheme.TINTA)
+		ic.draw_colored_polygon(pts, cor)
+		ic.draw_line(c + Vector2(-r * 0.5, -r * 0.5), c + Vector2(-r * 0.5, r * 0.05), Color(1, 1, 1, 0.45), 3.0)
+
+
 func _contorno(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Color("24252c"))
 	l.add_theme_constant_override("outline_size", 8)
@@ -277,6 +331,7 @@ func update_status(st: Dictionary) -> void:
 		_municao.text = "%d / %d" % [atual["mag"], reserva]
 	else:
 		_municao.text = ""
+	_municao.visible = not _municao.text.is_empty()       # sem selo vazio (picareta, itens)
 	var caixa: Control = _acao.get_meta("caixa")
 	caixa.visible = st["action"] != 0 and st["action_total_ms"] > 0
 	if caixa.visible:
