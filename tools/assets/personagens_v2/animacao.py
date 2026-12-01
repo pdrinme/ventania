@@ -516,7 +516,7 @@ def pular(rig, est):
     qx = rig.cab["LeftUpperLeg"][0]
     k0 = dict(b, tz=-0.1, hp=12, sp=10, cp=6, kp=-10, L_fp=0, R_fp=0, L_ab=80, R_ab=80, L_sw=-25, R_sw=-25, L_el=30, R_el=30)
     k1 = dict(b, tz=0.04, hp=-4, sp=-4, cp=-6, kp=6, L_fp=-38, R_fp=-38, L_toe=30, R_toe=30, L_fy=0.06, R_fy=0.03,
-              L_ab=65, R_ab=68, L_sw=95, R_sw=80, L_el=40, R_el=35, L_livre=1, R_livre=1, L_fz=0.02, R_fz=0.0)
+              L_ab=72, R_ab=74, L_sw=58, R_sw=48, L_el=28, R_el=24, L_livre=1, R_livre=1, L_fz=0.02, R_fz=0.0)
     k2 = dict(b, tz=0.0, hp=4, sp=6, cp=4, kp=-6, L_fx=qx + 0.03, R_fx=-qx - 0.03, L_fy=-0.18, R_fy=0.08,
               L_fz=0.34, R_fz=0.2, L_fp=10, R_fp=-20, L_livre=1, R_livre=1, L_ab=62, R_ab=66, L_sw=55, R_sw=35,
               L_el=55, R_el=45, L_fi=0.6, R_fi=0.6)
@@ -755,9 +755,9 @@ CLIPES = [
     ("idle-loop", lambda r, e: idle(r, e), 4.0, True),
     ("caminhar-loop", lambda r, e: passada(r, e, 1.8, 0.92 / _e(e, "passo"), 0.6, perna_alta=0.09, inclina=3, braco=16,
                                            cotovelo=16, bob=0.02, giro=7, centro=0.03), 0.92, True),
-    ("andar-loop", lambda r, e: passada(r, e, 4.5, 0.66 / _e(e, "passo"), 0.27, perna_alta=0.34, inclina=12, braco=36,
+    ("andar-loop", lambda r, e: passada(r, e, 4.5, 0.66 / _e(e, "passo"), 0.27, perna_alta=0.34, inclina=16, braco=36,
                                         cotovelo=75, bob=0.03, voo=0.035, giro=10, centro=0.09, corrida=1.0), 0.66, True),
-    ("correr-loop", lambda r, e: passada(r, e, 6.5, 0.56 / _e(e, "passo"), 0.22, perna_alta=0.45, inclina=22, braco=52,
+    ("correr-loop", lambda r, e: passada(r, e, 6.5, 0.56 / _e(e, "passo"), 0.22, perna_alta=0.45, inclina=30, braco=52,
                                          cotovelo=88, bob=0.035, voo=0.055, giro=12, centro=0.12, corrida=1.4), 0.56, True),
     ("agachado-loop", lambda r, e: agachado(r, e), 2.0, True),
     ("agachado_andar-loop", lambda r, e: _agachado_andar(r, e), 0.64, True),

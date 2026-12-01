@@ -311,7 +311,9 @@ def assar(o, esc, spec, eh_rosto, rosto, tam=TAM):
     N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9)
     # projeta o ponto de volta na superfície do volume (a malha reduzida desvia mm)
     for _ in range(2):
-        F = esc.campo(P)
+        # passo limitado: numa peça fina (capa) a normal da malha reduzida pode
+        # apontar errado e um passo grande pularia para a peça de trás
+        F = np.clip(esc.campo(P), -0.008, 0.008)
         P = P - N * F[:, None]
     face = eh_rosto[tri_p[tri]] if eh_rosto is not None else np.zeros(len(tri), bool)
     img = np.zeros((tam * tam, 3))
