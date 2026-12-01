@@ -873,7 +873,7 @@ Rede: protocolo 14 (S_THROW, S_BOOM, S_DROP; índice da picareta mudou com o ite
 - ✅ **Entregas aéreas** (`gameplay/match/entregas.gd`, `scenes/game/entregas_visual.gd`): caixote `entrega_aerea_01` com balão, feixe de luz, aviso na tela e loot raro.
 - ✅ Testes novos: `test_granada`, `test_corrente`, `test_entrega`. Prints: `docs/art/fase3_1.8.0.jpg` (`tests/capturar_fase3.gd`).
 - ⬜ Reanimação de aliado: depende de equipes (fase 5).
-- ⬜ Bots ainda não arremessam granadas nem procuram entregas aéreas.
+- ✅ Bots arremessam granadas e procuram entregas aéreas: feito na v1.11.0.
 
 
 ## v1.9.0 — redesign, fase 4: otimização para Android
@@ -909,4 +909,10 @@ Rede: protocolo 15. Detalhes em `GAME_DESIGN.md` (fase 5).
 - ✅ **Bots em equipe**: não atacam colegas, rastejam até um colega quando derrubados e vão reanimar.
 - ✅ Teste novo: `test_equipes` (pacotes, sorteio, fogo amigo, derrubar, rastejar, sangrar, reanimar, equipe caindo junto, vitória, solo igual, bot reanimando). Prints: `docs/art/fase5_1.10.0.jpg` (`tests/capturar_fase5.gd`).
 - ⬜ Matchmaking online por modo (fila de duplas no meta-servidor e grupo do lobby na mesma equipe). Hoje a sala online usa o tamanho de equipe do servidor dedicado.
-- ⬜ Bots ainda não arremessam granadas nem procuram entregas aéreas.
+- ✅ Bots arremessam granadas e procuram entregas aéreas: feito na v1.11.0.
+
+## v1.11.0 — bots com granadas e entregas aéreas
+
+- ✅ **Granadas** (`BotCerebro._granada`): em combate, com o inimigo a 7..20 m escondido (fora da vista), agachado ou parado, o bot troca para a Estouro, mira e arremessa. A chance vem da dificuldade (`granadas` em `data/bots.json`: 0,15 / 0,35 / 0,6), com um sorteio a cada 2,5 a 4 s e 7 a 11 s entre granadas. A mira (`aim_simulated`) parte da balística e corrige a distância simulando o voo de verdade, com quiques e rolagem; erra menos de 1 m de 10 a 19 m.
+- ✅ **Entregas aéreas**: um bot sem tiroteio por perto vai até uma entrega pousada a até 120 m e segura Interagir até abrir.
+- ✅ Teste novo: `test_bots_granada`. Print: `docs/art/bots_granada_1.11.0.jpg` (`tests/capturar_bots_granada.gd`).

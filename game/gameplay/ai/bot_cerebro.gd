@@ -73,6 +73,9 @@ var _alterna := false
 var _desvio := 0.0
 var _segurar := 0                     # ticks segurando Interagir (baú)
 var _tentando := 0                    # ticks perto do alvo de loot sem conseguir
+var _granada_prox := 0                # próximo tick em que pode pensar em granada
+var _granada_mirando := 0             # ticks com a granada na mão, mirando
+var entrega_alvo := -1                # índice em server.entregas.lista
 var tempo_decisao_us := 0             # diagnóstico (custo de CPU)
 
 
@@ -276,6 +279,11 @@ func _decidir() -> void:
 	if dif["coleta"] and int(c.inv.materials.get("madeira", 0)) < 60 and not visivel:
 		notas["coletar"] = 0.25
 	notas["explorar"] = 0.2
+	# entrega aérea pousada por perto: loot raro (sem tiroteio de perto)
+	var ent := _entrega_perto()
+	if ent >= 0 and not (visivel and dist_ini < 25.0):
+		entrega_alvo = ent
+		notas["entrega"] = 0.66 if arma >= 0 else 0.5
 	# colega derrubado: vai reanimar (se não estiver no meio de um tiroteio de perto)
 	var caido := _colega_derrubado()
 	if caido and not (visivel and dist_ini < 14.0) and pos.distance_to(caido.pawn.global_position) < 80.0:
@@ -355,11 +363,14 @@ func _perceber() -> void:
 
 
 func _definir_alvo() -> void:
-	_alvo_3d = estado in ["combater", "saquear", "bau", "perseguir", "investigar", "cobertura", "ordem", "explorar", "reanimar", "derrubado"]
+	_alvo_3d = estado in ["combater", "saquear", "bau", "perseguir", "investigar", "cobertura", "ordem", "explorar", "reanimar", "derrubado", "entrega"]
 	match estado:
 		"reanimar":
 			var caido := _colega_derrubado()
 			alvo = caido.pawn.global_position if caido else Vector3.INF
+		"entrega":
+			var le: Array = server.entregas.lista
+			alvo = le[entrega_alvo]["pos"] if entrega_alvo >= 0 and entrega_alvo < le.size() else Vector3.INF
 		"derrubado":
 			var amigo := _colega_de_pe()
 			alvo = amigo.pawn.global_position if amigo else Vector3.INF
@@ -423,6 +434,18 @@ func _executar(cmd: Protocol.InputCmd) -> void:
 		"derrubado":
 			_andar(cmd, false)
 			return
+		"entrega":
+			var le: Array = server.entregas.lista
+			if entrega_alvo < 0 or entrega_alvo >= le.size() or le[entrega_alvo]["aberta"]:
+				_prox_decisao = server.tick
+				return
+			if pos.distance_to(le[entrega_alvo]["pos"]) < Entregas.RAIO_ABRIR - 0.6:
+				cmd.buttons |= Protocol.BTN_INTERACT      # segura até abrir
+				_segurar += 1
+				if _segurar > Entregas.passos_abrir() * 3:
+					ignorar["entrega%d" % entrega_alvo] = server.tick
+					_prox_decisao = server.tick
+				return
 		"reanimar":
 			var caido := _colega_derrubado()
 			if caido == null:
@@ -657,6 +680,8 @@ func _combater(cmd: Protocol.InputCmd) -> void:
 		_mirar_direto(cmd, o.pawn.global_position + Vector3(0, 1.15, 0), float(dif["erro_mira_graus"]))
 		cmd.move = Vector2(0, 0.6)
 		cmd.buttons |= Protocol.BTN_FIRE
+		return
+	if _granada(cmd, o, dist, visivel):
 		return
 	if not visivel:
 		# perdeu de vista: vai até onde viu por último (não sabe onde está agora)
@@ -1030,5 +1055,109 @@ func _colega(derrubado: bool) -> GameServer.Cliente:
 		var d := o.pawn.global_position.distance_to(c.pawn.global_position)
 		if d < melhor_d:
 			melhor = o
+			melhor_d = d
+	return melhor
+
+
+# ---------------- granadas e entregas aéreas ----------------
+
+## Granada (Estouro): com o inimigo a 7..20 m, escondido (atrás de parede/cobertura)
+## ou parado, joga uma de vez em quando. Retorna true enquanto cuida do arremesso.
+func _granada(cmd: Protocol.InputCmd, o: GameServer.Cliente, dist: float, visivel: bool) -> bool:
+	var k := -1
+	for i in Inventory.SLOTS:
+		if ItemDB.is_throwable(c.inv.slots[i].item):
+			k = i
+			break
+	if k < 0 or dist < 7.0 or dist > 20.0:        # alcance da Estouro: ~20 m (com a rolagem)
+		_granada_mirando = 0
+		return false
+	if _granada_mirando == 0:
+		if server.tick < _granada_prox:
+			return false
+		# um sorteio por janela (não a cada decisão)
+		_granada_prox = server.tick + roundi(Protocol.TICK_RATE * rng.randf_range(2.5, 4.0))
+		var escondido := not visivel or o.pawn.crouched or o.pawn.velocity.length() < 1.0
+		if not escondido or rng.randf() > float(dif.get("granadas", 0.3)):
+			return false
+		_granada_mirando = 1
+	var ponto := o.pawn.global_position if visivel else memoria_pos
+	if ponto == Vector3.INF:
+		_granada_mirando = 0
+		return false
+	if c.inv.selected != k:
+		cmd.slot = k + 1
+		_granada_mirando += 1
+		if _granada_mirando > Protocol.TICK_RATE:
+			_granada_mirando = 0               # não conseguiu trocar: desiste
+		return true
+	var dg := ItemDB.consumable(c.inv.slots[k].item)
+	var mira := aim_simulated(server.world.get_world_3d().direct_space_state, c.pawn, ponto, float(dg["forca"]), float(dg["pavio_s"]))
+	cmd.yaw = mira.x
+	cmd.pitch = mira.y
+	_granada_mirando += 1
+	# segura um instante mirando (como um jogador) e solta no APERTAR
+	if _granada_mirando >= 6 and not c.prev_fire and float(c.simulados) >= c.fire_next:
+		cmd.buttons |= Protocol.BTN_FIRE
+		GameServer.add_stat(c, "bot_granadas")
+		_granada_mirando = 0
+		_granada_prox = server.tick + roundi(Protocol.TICK_RATE * rng.randf_range(7.0, 11.0))
+	return true
+
+
+## (yaw, pitch) para a granada cair em "alvo" (tiro baixo da balística; o arremesso
+## sobe SUBIR_GRAUS sozinho, então desconta). Puro, testável.
+static func throw_aim(de: Vector3, alvo: Vector3, forca: float) -> Vector2:
+	var d := alvo - de
+	var yaw := atan2(-d.x, -d.z)
+	var h := Vector2(d.x, d.z).length()
+	var y := d.y - Combat.EYE_STAND + 0.3
+	var g := Explosivos.GRAVIDADE
+	var v2 := forca * forca
+	var disc := v2 * v2 - g * (g * h * h + 2.0 * y * v2)
+	var ang := deg_to_rad(45.0) if disc < 0.0 else atan((v2 - sqrt(disc)) / (g * maxf(h, 0.1)))
+	return Vector2(yaw, clampf(ang - deg_to_rad(Explosivos.SUBIR_GRAUS), -1.2, 1.2))
+
+
+## Mira com o voo de verdade (quiques e rolagem incluídos): parte da balística e corrige
+## a distância mirada até a granada parar perto do alvo quando o pavio acaba.
+static func aim_simulated(espaco: PhysicsDirectSpaceState3D, pawn: Pawn, alvo: Vector3, forca: float, pavio: float) -> Vector2:
+	var de := pawn.global_position
+	var dir := Vector2(alvo.x - de.x, alvo.z - de.z)
+	var quer := dir.length()
+	if quer < 0.5:
+		return throw_aim(de, alvo, forca)
+	dir /= quer
+	var mirar := quer
+	var mira := throw_aim(de, alvo, forca)
+	for it in 3:
+		var p := de + Vector3(dir.x, 0, dir.y) * mirar
+		p.y = alvo.y
+		mira = throw_aim(de, p, forca)
+		var ar := Explosivos.arremesso(pawn, mira.x, mira.y, forca)
+		var r := [ar[0], ar[1], false]
+		for i in roundi(pavio * Protocol.TICK_RATE):
+			r = Explosivos.passo(espaco, r[0], r[1], 1.0 / Protocol.TICK_RATE, r[2])
+			if r[2]:
+				break
+		var caiu := Vector2((r[0] as Vector3).x - de.x, (r[0] as Vector3).z - de.z).dot(dir)
+		if absf(caiu - quer) < 1.0 or caiu < 0.5:
+			break
+		mirar = clampf(mirar * quer / caiu, quer * 0.4, quer * 1.6)
+	return mira
+
+
+## Entrega aérea pousada e fechada a até 120 m (e que não deu errado antes), ou -1.
+func _entrega_perto() -> int:
+	var melhor := -1
+	var melhor_d := 120.0
+	var lista: Array = server.entregas.lista
+	for i in lista.size():
+		var e: Dictionary = lista[i]
+		if e["aberta"] or server.tick < int(e["pouso"]) or ignorar.has("entrega%d" % i):
+			continue
+		var d := c.pawn.global_position.distance_to(e["pos"])
+		if d < melhor_d:
+			melhor = i
 			melhor_d = d
 	return melhor
