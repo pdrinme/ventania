@@ -508,6 +508,9 @@ func _info_item(id: String, sl: Dictionary) -> String:
 		return "Dano %d%s · %.1f tiros/s\nPente %d / %d · %s\nRecarga %.1f s" % [roundi(dano), proj, float(w["cadencia"]),
 				sl["mag"], int(w["pente"]), ItemDB.ammo(w["municao"])["nome"], ItemDB.reload_time(id, sl["rarity"])]
 	var c := ItemDB.consumable(id)
+	if c.has("arremesso"):
+		return "Granada: %d de dano no centro, raio de %.0f m\nExplode em %.1f s · destrói construções\nPilha de até %d." % [
+				int(c["dano"]), float(c["raio"]), float(c["pavio_s"]), ItemDB.stack_limit(id)]
 	var efeito := "+%d de vida (até %d)" % [int(c["vida"]), int(c["limite"])] if c.has("vida") \
 			else "+%d de escudo (até %d)" % [int(c["escudo"]), int(c["limite"])]
 	return "%s · uso em %.1f s\nPilha de até %d." % [efeito, float(c["tempo_s"]), ItemDB.stack_limit(id)]

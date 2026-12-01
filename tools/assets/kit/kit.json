@@ -534,6 +534,18 @@
       "nome": "Ferramentas agrícolas",
       "categoria": "cenario",
       "notas": "Mobília dos interiores (gerar_interiores.py)"
+    },
+    {
+      "id": "estouro_01",
+      "nome": "Granada Estouro",
+      "categoria": "baus_coletaveis",
+      "notas": "Fase 3: granada de arremesso"
+    },
+    {
+      "id": "entrega_aerea_01",
+      "nome": "Entrega aérea",
+      "categoria": "baus_coletaveis",
+      "notas": "Fase 3: caixote de suprimentos com balão"
     }
   ]
 }

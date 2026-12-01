@@ -55,7 +55,7 @@ Eles ficam em arquivos de dados e serão ajustados com testes de jogo.
 
 - **Raridades** (cor e multiplicador de status): Comum (cinza), Incomum (verde), Raro (azul), Épico (roxo), Lendário (dourado) e **Mítico** (degradê animado rosa→ciano; só por eventos e recompensas, nunca em sorteio).
 - **Nomes exibidos:** sempre tipo + nome próprio (ex.: Rifle de Assalto Rajada, Espingarda Trovão, Submetralhadora Zumbido, Pistola Faísca, Rifle de Precisão Gavião).
-- **Armas implementadas (Etapa 3)**, com valores em `game/data/itens.json`: **Rajada** (fuzil), **Trovão** (escopeta), **Zumbido** (submetralhadora), **Faísca** (pistola) e **Gavião** (precisão). Os explosivos ficam para depois.
+- **Armas implementadas (Etapa 3)**, com valores em `game/data/itens.json`: **Rajada** (fuzil), **Trovão** (escopeta), **Zumbido** (submetralhadora), **Faísca** (pistola) e **Gavião** (precisão). Fase 3 (1.8.0): a granada **Estouro** (consumível de arremesso, ver abaixo).
 - **Arquétipos de arma:**
 
 | Arquétipo | Papel | Notas |
@@ -65,7 +65,7 @@ Eles ficam em arquivos de dados e serão ajustados com testes de jogo.
 | Submetralhadora | Curto e médio | Cadência alta e dano baixo |
 | Pistola | Reserva | Precisa |
 | Fuzil de precisão | Longo alcance | Zoom e tiro único |
-| Explosivo | Antiestrutura | Dano alto contra construções (fase posterior) |
+| Explosivo | Antiestrutura | Granada **Estouro**: 75 de dano no centro, cai até 30% na borda (5 m), parede no meio protege, 300 de dano em construções; explode 2 s depois de arremessar, quica e para no chão |
 
 - **Munição** em 4 tipos (leve, média, pesada e cartuchos) com limite por tipo.
 - **Recarga** por pente, cancelada ao trocar de arma.
@@ -262,3 +262,11 @@ Nenhum cosmético muda hitbox, tamanho, dano, coleta ou velocidade.
 Veículos, pesca, NPCs, modo criativo, chat de voz, eventos ao vivo com mapa
 alterado, mapa grande (acima de 1 km) e mais de 50 jogadores. Ficam como
 expansões possíveis depois da Etapa 12.
+
+## Fase 3 (1.8.0): explosivos, vento e entregas aéreas
+
+- **Granada Estouro**: ocupa um espaço e empilha até 6 (vem de 2 em 2). Disparo arremessa (sai um pouco acima da mira e herda parte da velocidade de quem joga). O servidor simula o voo e a explosão; os clientes desenham o mesmo voo. Valores em `itens.json` (`consumiveis.estouro`).
+- **Correntes de vento**: 11 respiradouros no mapa (um na borda de cada região e cinco no campo). Quem entra é lançado ~13 m para cima já planando, e pode planar para longe ou para cima de construções. A área existe igual no servidor e no cliente (predição sem correção).
+- **Entregas aéreas**: quando a Tormenta começa a fechar nas fases 1, 2 e 3, um caixote com balão cai em 12 s num ponto da próxima zona segura, marcado por um feixe de luz dourado. Segurar Interagir por 1,6 s abre e solta uma arma Épica ou Lendária com munição, uma célula de escudo grande e 2 granadas. Configurável por `entregas_fases` na configuração da partida.
+- **Reanimação**: fica para a fase de lobby e equipes (o jogo ainda é só solo).
+

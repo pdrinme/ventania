@@ -103,6 +103,9 @@ func update() -> void:
 		Protocol.MATCH_JOGO:
 			if tormenta.update():
 				server.broadcast(Protocol.pack_storm(tormenta.to_dict()), true)
+				if tormenta.fechando and tormenta.t == 0:
+					# a zona começou a fechar: entrega aérea na próxima zona segura (fase 3)
+					server.entregas.on_storm_closing(tormenta.fase + 1, tormenta.c_para, tormenta.r_para, partidas * 31 + int(onibus.tick0 if onibus else 0))
 			if t % Protocol.TICK_RATE == 0:
 				_dano_tormenta()
 			_checar_vitoria()
@@ -153,6 +156,8 @@ func _iniciar() -> void:
 	var semente := int(Time.get_unix_time_from_system()) + partidas * 7919 if not config.has("semente") else int(config["semente"]) + partidas
 	server.loot.reset(semente)
 	server.build.reset()                # mapa intacto e sem construções da partida anterior
+	server.explosivos.reset()
+	server.entregas.reset()
 	var mundo := server.world
 	tormenta = null
 	saltaram = 0
@@ -253,6 +258,7 @@ func _reiniciar() -> void:
 		server.respawn_lobby(c)
 		c.dirty = true
 	server.loot.reset(0, true)
+	server.entregas.reset()
 	_mudar(Protocol.MATCH_ESPERA)
 
 

@@ -4,7 +4,7 @@ extends RefCounted
 ## Cliente envia ENTRADAS (não posições); servidor envia SNAPSHOTS do estado.
 ## Ver ARCHITECTURE §4.
 
-const GAME_PROTOCOL := 13
+const GAME_PROTOCOL := 14
 const DEFAULT_PORT := 24800
 const TICK_RATE := 30            # simulação (Hz)
 const SNAPSHOT_EVERY := 2        # snapshot a cada N ticks (15 Hz)
@@ -47,6 +47,9 @@ const S_PIECE_GONE := 29     # para todos: peça destruída (motivo: dano, desab
 const S_PIECES_HP := 30      # para todos: vida/obra das peças que mudaram (lote)
 const S_BUILD_RESET := 31    # para todos: construções voltam ao estado do mapa (partida nova)
 const S_BUS := 32            # para todos: rota do Ônibus de Batalha (o cliente calcula a posição pelo tick)
+const S_THROW := 33          # para os próximos: granada arremessada (id, dono, posição, velocidade) (v14)
+const S_BOOM := 34           # para os próximos: explosão (id da granada, posição, raio) (v14)
+const S_DROP := 35           # para todos: entrega aérea (id, posição de pouso, tick de pouso, aberta) (v14)
 
 const OP_BUILD := 7          # resultado (S_INV_RESULT) de C_BUILD
 const OP_EDIT := 8           # resultado (S_INV_RESULT) de C_EDIT
@@ -441,6 +444,60 @@ static func unpack_status(data: PackedByteArray) -> Dictionary:
 	for i in m:
 		st["materials"].append(b.get_u16())
 	return st
+
+
+static func pack_throw(id: int, dono: int, pos: Vector3, vel: Vector3) -> PackedByteArray:
+	var b := _buf()
+	b.put_u8(S_THROW)
+	b.put_u16(id)
+	b.put_u16(dono)
+	_put_v3(b, pos)
+	_put_v3(b, vel)
+	return b.data_array
+
+
+static func unpack_throw(data: PackedByteArray) -> Dictionary:
+	if data.size() != 29:
+		return {}
+	var b := _reader(data)
+	b.seek(1)
+	return {"id": b.get_u16(), "owner": b.get_u16(), "pos": _get_v3(b), "vel": _get_v3(b)}
+
+
+static func pack_boom(id: int, pos: Vector3, raio: float) -> PackedByteArray:
+	var b := _buf()
+	b.put_u8(S_BOOM)
+	b.put_u16(id)
+	_put_v3(b, pos)
+	b.put_u8(clampi(roundi(raio * 10.0), 0, 255))
+	return b.data_array
+
+
+static func unpack_boom(data: PackedByteArray) -> Dictionary:
+	if data.size() != 16:
+		return {}
+	var b := _reader(data)
+	b.seek(1)
+	return {"id": b.get_u16(), "pos": _get_v3(b), "radius": b.get_u8() / 10.0}
+
+
+## Entrega aérea: cai do céu até "pos" (chão) e pousa no tick "land_tick"; open = já aberta.
+static func pack_drop(id: int, pos: Vector3, land_tick: int, aberta: bool) -> PackedByteArray:
+	var b := _buf()
+	b.put_u8(S_DROP)
+	b.put_u16(id)
+	_put_v3(b, pos)
+	b.put_u32(land_tick)
+	b.put_u8(1 if aberta else 0)
+	return b.data_array
+
+
+static func unpack_drop(data: PackedByteArray) -> Dictionary:
+	if data.size() != 20:
+		return {}
+	var b := _reader(data)
+	b.seek(1)
+	return {"id": b.get_u16(), "pos": _get_v3(b), "land_tick": b.get_u32(), "open": b.get_u8() == 1}
 
 
 ## fins: Array de {"end": Vector3, "hit": bool}

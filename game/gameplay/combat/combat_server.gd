@@ -50,6 +50,8 @@ func action_of(c: GameServer.Cliente) -> Array:
 	if c.swing_start >= 0.0:
 		var k := clampf((passos - c.swing_start) / float(Combat.melee_swing_steps()), 0.0, 1.0)
 		return [Protocol.ACT_SWING_B if c.combo == 1 else Protocol.ACT_SWING, k]
+	if c.interact_steps > 0 and c.interact_chest >= Entregas.ID_BASE:
+		return [Protocol.ACT_CHEST, clampf(c.interact_steps / float(Entregas.passos_abrir()), 0.0, 1.0)]
 	if c.interact_steps > 0 and c.interact_chest >= 0:
 		return [Protocol.ACT_CHEST, clampf(c.interact_steps / float(LootServer.ABRIR_BAU_PASSOS), 0.0, 1.0)]
 	return [Protocol.ACT_NONE, 0.0]
@@ -97,6 +99,17 @@ func process(c: GameServer.Cliente, cmd: Protocol.InputCmd) -> void:
 				_disparar(c, cmd, s, w)
 			elif inv.reload_amount() > 0:
 				_iniciar_recarga(c, passos)
+	elif ItemDB.is_throwable(s.item):
+		# granada: arremessa no APERTAR do botão; "tempo_s" é o intervalo entre arremessos
+		if fogo and not c.prev_fire and passos >= c.fire_next:
+			var dg := ItemDB.consumable(s.item)
+			c.fire_next = passos + float(dg["tempo_s"]) * Protocol.TICK_RATE
+			server.explosivos.lancar(c, s.item, cmd.yaw, cmd.pitch)
+			GameServer.add_stat(c, "granadas")
+			s.count -= 1
+			if s.count <= 0:
+				inv.remove_slot(inv.selected)
+			c.dirty = true
 	elif ItemDB.is_consumable(s.item):
 		if fogo and c.use_end < 0.0 and _pode_usar(c, s.item):
 			var t := float(ItemDB.consumable(s.item)["tempo_s"]) * Protocol.TICK_RATE
@@ -171,7 +184,7 @@ func _golpe(c: GameServer.Cliente, cmd: Protocol.InputCmd) -> void:
 		c.melee_hits += 1
 		server.broadcast_near(origem, Protocol.pack_melee({"swinger": c.id, "pos": ponto, "normal": -d, "material": ImpactMaterial.JOGADOR,
 				"flags": Protocol.MELEE_PLAYER, "target": melhor["alvo"]["id"]}), true, -1, 160.0)
-		_aplicar_dano(c, melhor["alvo"], int(ItemDB.tool_def(Inventory.PICKAXE_ID)["dano_jogador"]), false, ponto, Inventory.PICKAXE_ID)
+		apply_damage(c, melhor["alvo"], int(ItemDB.tool_def(Inventory.PICKAXE_ID)["dano_jogador"]), false, ponto, Inventory.PICKAXE_ID)
 		return
 	if mundo.is_empty():
 		return
@@ -191,6 +204,8 @@ func _iniciar_recarga(c: GameServer.Cliente, passos: float) -> void:
 
 func _pode_usar(c: GameServer.Cliente, item: String) -> bool:
 	var d := ItemDB.consumable(item)
+	if d.has("arremesso"):
+		return false
 	if d.has("vida"):
 		return c.vit.health < int(d["limite"])
 	return c.vit.shield < int(d["limite"])
@@ -223,6 +238,26 @@ func _interagir(c: GameServer.Cliente, cmd: Protocol.InputCmd) -> void:
 	var pos := c.pawn.global_position
 	if not cmd.has(Protocol.BTN_INTERACT):
 		_soltar_bau(c)
+		return
+	# entrega aérea pousada: segura Interagir para abrir (como um baú, mais demorado)
+	var ent := server.entregas.nearest(pos)
+	if ent >= 0:
+		var e: Dictionary = server.entregas.lista[ent]
+		var dono_e: int = e.get("abrindo", 0)
+		if dono_e != 0 and dono_e != c.id and server.client_by_id(dono_e) != null \
+				and server.client_by_id(dono_e).interact_chest == Entregas.ID_BASE + int(e["id"]):
+			c.interact_steps = 0
+			return
+		e["abrindo"] = c.id
+		var chave := Entregas.ID_BASE + int(e["id"])
+		c.interact_steps = c.interact_steps + 1 if c.interact_chest == chave else 1
+		c.interact_chest = chave
+		if c.interact_steps >= Entregas.passos_abrir():
+			server.entregas.open(ent)
+			GameServer.add_stat(c, "entregas")
+			e["abrindo"] = 0
+			c.interact_steps = 0
+			c.interact_chest = -1
 		return
 	var bau := server.loot.nearest_chest(pos)
 	if bau >= 0:
@@ -378,7 +413,7 @@ func _disparar(c: GameServer.Cliente, cmd: Protocol.InputCmd, s: Inventory.Slot,
 	server.broadcast_near(raio["origin"], Protocol.pack_shot(c.id, raio["origin"], fins), false, c.peer_id)
 	server.bots_hear(c)
 	for reg in danos.values():
-		_aplicar_dano(c, reg["alvo"], reg["dano"], reg["cabeca"], reg["pos"], s.item)
+		apply_damage(c, reg["alvo"], reg["dano"], reg["cabeca"], reg["pos"], s.item)
 	for pid in danos_pecas:
 		server.build.damage(pid, danos_pecas[pid] * float(Grade.config()["dano_armas"]), c)
 
@@ -396,7 +431,7 @@ func _alvos(atirador: GameServer.Cliente, view_tick: int) -> Array:
 	return out
 
 
-func _aplicar_dano(atirador: GameServer.Cliente, alvo: Dictionary, dano: int, cabeca: bool, pos: Vector3, arma: String) -> void:
+func apply_damage(atirador: GameServer.Cliente, alvo: Dictionary, dano: int, cabeca: bool, pos: Vector3, arma: String) -> void:
 	if server.partida and alvo.has("cliente") and not server.partida.dano_ativo():
 		return                          # espera/contagem/fim: sem dano entre jogadores
 	var vit: Vitals = alvo["cliente"].vit if alvo.has("cliente") else alvo["boneco"]["vit"]

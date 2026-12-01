@@ -71,6 +71,9 @@ def tom(freqs, dur, vol=0.4, decai=None, onda="sin"):
 
 
 def salvar(nome, amostras, vol=0.85):
+    so = os.environ.get("SOMENTE")              # ex.: SOMENTE=explosao,queda_caixa (não regrava os outros)
+    if so and nome not in so.split(","):
+        return
     os.makedirs(SAIDA, exist_ok=True)
     pico = max(abs(v) for v in amostras) or 1.0
     with wave.open(os.path.join(SAIDA, nome + ".wav"), "wb") as w:
@@ -323,4 +326,27 @@ salvar("eliminou", mix(clique(180, 0.06, 0.8),
                         tom([880, 880], 0.12, 0.5, decai=0.07) + tom([1320, 1320], 0.32, 0.5, decai=0.12)), vol=0.6)
 # deslize: chiado de tecido no chão
 salvar("deslizar", [v * env_exp(i / TAXA, 0.02, 0.25) for i, v in enumerate(ruido_filtrado(int(TAXA * 0.6), 1800))], vol=0.45)
+
+
+# ---- v1.8 (fase 3): granada, entrega aérea e corrente de vento ----
+def explosao(dur=1.3):
+    """Estouro grave: pancada de baixa frequência, estalo de ruído e um rolar que some."""
+    n = int(TAXA * dur)
+    r1 = ruido_filtrado(n, 2200)
+    r2 = ruido_filtrado(n, 380)
+    out = []
+    for i in range(n):
+        t = i / TAXA
+        grave = math.sin(2 * math.pi * (70 - 35 * min(1.0, t / 0.4)) * t) * math.exp(-t / 0.22)
+        out.append(grave * 1.1 + r1[i] * env_exp(t, 0.001, 0.07) * 0.9 + r2[i] * env_exp(t, 0.01, 0.45) * 1.2)
+    return out
+
+
+salvar("explosao", explosao(), vol=0.9)
+salvar("granada_arremesso", mix(whoosh(0.28, 400, 1800, 0.6), clique(1600, 0.03, 0.5)), vol=0.55)
+salvar("granada_quique", clique(420, 0.05, 0.7), vol=0.4)
+salvar("entrega_chegando", mix(whoosh(1.6, 200, 900, 0.5), silencio(0.2) + tom([660, 880], 0.35, 0.3, decai=0.2)
+                               + tom([880, 1175], 0.45, 0.3, decai=0.25)), vol=0.6)
+salvar("entrega_pouso", mix(batida(0.4, 900, 60, 0.14), silencio(0.08) + tom([523, 784], 0.4, 0.3, decai=0.2)), vol=0.7)
+salvar("corrente_vento", whoosh(1.0, 300, 3000, 0.8), vol=0.7)
 

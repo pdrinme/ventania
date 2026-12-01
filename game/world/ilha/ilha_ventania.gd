@@ -73,6 +73,7 @@ var _ruido_bosque := FastNoiseLite.new()
 var _pads: Array = []               # [{"pos": Vector2, "raio", "h"}]
 var _estradas: Array = []           # [{"tipo","largura","pontos": PackedVector2Array,"perfil": PackedFloat32Array}]
 var _baus: Array = []
+var _correntes: Array = []          # fase 3: correntes de vento (posição no chão)
 var _loot: Array = []
 var _cand := {"bau_casa": [], "bau_poi": [], "bau_natureza": [], "loot_casa": [], "loot_poi": [], "loot_natureza": []}
 var _spawns: Array = []
@@ -121,12 +122,66 @@ func _init() -> void:
 	_marcos()
 	_natureza_loot()
 	_escolher_loot()
+	_planejar_correntes()
 	_vegetacao()
 	_spawns_partida()
 
 
 func map_name() -> String:
 	return NOME
+
+
+func wind_currents() -> Array:
+	return _correntes
+
+
+# pontos de campo aberto (x, z) entre as regiões; cada POI ganha uma na borda
+const CORRENTES_CAMPO := [Vector2(-80, -40), Vector2(95, -60), Vector2(70, 110), Vector2(-95, 120), Vector2(-60, -120)]
+
+
+## Correntes de vento (fase 3): uma na borda de cada região e algumas no campo.
+## Determinístico e sem sortear (não muda o resto do mapa): procura em volta de cada
+## ponto um lugar plano, longe de construções, estradas, baús e loot.
+func _planejar_correntes() -> void:
+	var alvos := []
+	for p in POIS:
+		alvos.append([p["pos"], float(p["raio"]) + 14.0])
+	for q in CORRENTES_CAMPO:
+		alvos.append([q, 0.0])
+	for alvo in alvos:
+		var c: Vector2 = alvo[0]
+		var r: float = alvo[1]
+		var achou := false
+		for anel in 4:
+			for k in 16:
+				var a := k * TAU / 16.0 + anel * 0.2
+				var q := c + Vector2(cos(a), sin(a)) * (r + anel * 7.0) if r > 0.0 or anel > 0 else c
+				if _bom_para_corrente(q):
+					_correntes.append(Vector3(q.x, ground_height(q.x, q.y), q.y))
+					_ocupado.append([q, Movement.CORRENTE_RAIO + 1.0])
+					achou = true
+					break
+			if achou:
+				break
+
+
+func _bom_para_corrente(q: Vector2) -> bool:
+	if inland(q.x, q.y) < 12.0 or _h(q) < 1.5 or road_distance(q.x, q.y) < 5.0 or _sobre_construcao(q):
+		return false
+	var h := _h(q)
+	for d in [Vector2(2.5, 0), Vector2(-2.5, 0), Vector2(0, 2.5), Vector2(0, -2.5)]:
+		if absf(_h(q + d) - h) > 0.9:
+			return false
+	for l in _loot:
+		if Vector2((l as Vector3).x, (l as Vector3).z).distance_to(q) < 4.0:
+			return false
+	for b in _baus:
+		if Vector2((b[0] as Vector3).x, (b[0] as Vector3).z).distance_to(q) < 5.0:
+			return false
+	for o in _correntes:
+		if Vector2(o.x, o.z).distance_to(q) < 40.0:
+			return false
+	return true
 
 
 func display_name() -> String:
@@ -511,6 +566,12 @@ func _ready() -> void:
 			giro.velocidade = g[2]
 			giro.add_child(cena)
 			add_child(giro)
+	_criar_areas_corrente()
+	if com_ambiente:
+		for pos in _correntes:
+			var v := CorrenteVentoVisual.new()
+			v.position = pos
+			add_child(v)
 	for dados_bau in _baus:
 		var bau := (load("res://assets/baus_coletaveis/bau_ventania_01.glb") as PackedScene).instantiate() as Node3D
 		if com_ambiente:

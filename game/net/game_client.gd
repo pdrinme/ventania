@@ -29,6 +29,9 @@ signal piece_gone(id: int, motivo: int)
 signal pieces_hp(lista: Array)
 signal build_reset
 signal bus(d: Dictionary)
+signal grenade_thrown(t: Dictionary)
+signal explosion(b: Dictionary)
+signal supply_drop(d: Dictionary)
 
 const TEMPO_CONEXAO_S := 6.0
 
@@ -228,6 +231,18 @@ func _receber(dados: PackedByteArray) -> void:
 			var m := Protocol.unpack_melee(dados)
 			if not m.is_empty():
 				melee_impact.emit(m)
+		Protocol.S_THROW:
+			var t := Protocol.unpack_throw(dados)
+			if not t.is_empty():
+				grenade_thrown.emit(t)
+		Protocol.S_BOOM:
+			var b := Protocol.unpack_boom(dados)
+			if not b.is_empty():
+				explosion.emit(b)
+		Protocol.S_DROP:
+			var d := Protocol.unpack_drop(dados)
+			if not d.is_empty():
+				supply_drop.emit(d)
 
 
 func send_inputs(cmds: Array) -> void:

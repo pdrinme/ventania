@@ -243,6 +243,22 @@
       "pilha": 3,
       "quantidade": 1,
       "peso": 14
+    },
+    "estouro": {
+      "nome": "Estouro",
+      "tipo": "Granada",
+      "modelo": "estouro_01",
+      "arremesso": true,
+      "dano": 75,
+      "raio": 5.0,
+      "dano_minimo": 0.3,
+      "dano_construcao": 300,
+      "pavio_s": 2.0,
+      "forca": 20.0,
+      "tempo_s": 0.6,
+      "pilha": 6,
+      "quantidade": 2,
+      "peso": 16
     }
   },
   "ferramentas": {

@@ -864,3 +864,14 @@ Só visual: regras, rede (protocolo 13), esqueleto, animações e hitboxes não 
 - ✅ Nenhum detalhe solto: a geração empurra cada peça que não encosta no corpo até encostar (`_encostar`), e os detalhes pequenos colados na pele usam os pesos da pele (`_colar_pesos`), então acompanham joelho, ombro e cintura ao correr. `GAPS=0.008 gerar_skins.py <id>` lista o que ainda ficou solto. Astrônomo: capa virou casca das costas com abas (a placa reta se descolava).
 - ✅ Imagens da loja regeradas (`tests/gerar_imagens_loja.gd`); prints em `docs/art/skins_1.7.0.jpg` e `docs/art/loja_skins_1.7.0.jpg` (`tests/capturar_skins.gd`).
 
+## v1.8.0 — redesign, fase 3: explosivos, vento e entregas aéreas
+
+Rede: protocolo 14 (S_THROW, S_BOOM, S_DROP; índice da picareta mudou com o item novo). Detalhes em `GAME_DESIGN.md` (fase 3).
+
+- ✅ Granada **Estouro** (`gameplay/combat/explosivos.gd`, `scenes/game/explosivos_visual.gd`): voo com gravidade e quiques, explosão com queda de dano e linha de visada, dano em construções, bola de fogo, anel de choque e fumaça. Modelo `estouro_01`, ícone e sons novos (`explosao`, `granada_arremesso`).
+- ✅ **Correntes de vento** (`Movement.in_wind_current`, `Mapa._criar_areas_corrente`, `world/ilha/corrente_vento_visual.gd`): 11 no mapa, lançam planando; a física é a mesma no servidor e no cliente.
+- ✅ **Entregas aéreas** (`gameplay/match/entregas.gd`, `scenes/game/entregas_visual.gd`): caixote `entrega_aerea_01` com balão, feixe de luz, aviso na tela e loot raro.
+- ✅ Testes novos: `test_granada`, `test_corrente`, `test_entrega`. Prints: `docs/art/fase3_1.8.0.jpg` (`tests/capturar_fase3.gd`).
+- ⬜ Reanimação de aliado: depende de equipes (fase 5).
+- ⬜ Bots ainda não arremessam granadas nem procuram entregas aéreas.
+
