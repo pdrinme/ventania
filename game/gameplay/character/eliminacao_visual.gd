@@ -35,6 +35,7 @@ func _montar(traje: String) -> void:
 	var ap := _modelo.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	if ap.has_animation("eliminado"):
 		ap.play("eliminado", 0.08)
+	PersonagemV2.set_expression_on(_modelo, PersonagemV2.Expr.DOR)
 	_redemoinho = _particulas()
 	add_child(_redemoinho)
 	var audio := get_node_or_null("/root/Audio")

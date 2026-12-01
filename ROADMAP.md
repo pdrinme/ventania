@@ -931,3 +931,16 @@ Rede: protocolo 15. Detalhes em `GAME_DESIGN.md` (fase 5).
 - ✅ **Grupo junto**: o ticket leva o id do grupo (`grp`); no início da partida, `Equipes.distribute_groups` põe cada grupo inteiro na mesma equipe e completa as vagas com outros jogadores sozinhos e bots.
 - ✅ **Grupo grande demais**: a fila recusa um grupo maior que a equipe do modo (ex.: 3 pessoas em duplas), e o lobby avisa em amarelo antes de tocar em JOGAR. Sem sala do modo no servidor, a busca avisa.
 - ✅ Testes: `tests/unit/test_fila_modos.gd`, `test_fila_separa_os_modos` (meta-servidor) e o teste de ponta a ponta do lobby agora em duplas, conferindo que Ana e Bia ficam na mesma equipe. Print: `docs/art/fila_1.13.0.jpg` (`tests/capturar_fila.gd`).
+
+## v1.14.0 — redesign: personagens refeitos (etapa 1 de 3)
+
+Plano completo no doc "Ventania: auditoria e plano de reconstrução dos personagens". Esta etapa troca a base inteira e refaz os 3 primeiros trajes; os outros 8 vêm na 1.15 e a polidez final (rastejar derrubado, interagir, reação de dano) na 1.16.
+
+- ✅ **Pipeline novo** (`tools/assets/personagens_v2/`): esculpido por código com volumes suaves, pesos calculados do volume, textura pintada com tecido, costuras, desgaste e linhas de tinta. Nada do gerador antigo é reaproveitado.
+- ✅ **Esqueleto v2**: tronco com `UpperChest`, dedos de verdade, ponta do pé e cadeias secundárias com mola (cachecol do Recruta, rabo de cavalo da Brisa, capa e pluma do Guardião). Os nomes dos ossos do jogo continuam, então armas, mira e hitbox não mudam.
+- ✅ **Animações refeitas**: IK de perna com pés plantados (sem patinar), corrida com chute do calcanhar, peso no quadril, atraso entre as partes, estilo por traje (o Guardião anda pesado, a Brisa com ginga) e 2 variações de idle por traje (alongar, pulinhos, bater no peito, olhar em volta) que tocam sozinhas quando o jogador fica parado.
+- ✅ **Rosto vivo**: pisca sozinho, faz careta ao tomar dano, cara de esforço na corrida e de dor ao ser eliminado (4 expressões na textura, trocadas pelo shader).
+- ✅ **Dedos** fecham no cabo da arma; vento da corrida empurra cachecol, cabelo e capa.
+- ✅ Trajes: **Recruta** (corta-vento, cachecol, bermuda cargo), **Brisa** (bomber curta, legging, joelheiras, rabo de cavalo) e **Guardião** (armadura colossal, viseira com olhos que brilham, capa e pluma).
+- Prints: `docs/art/personagens_antes_depois_1.14.0.jpg`, `docs/art/animacoes_1.14.0.jpg`.
+

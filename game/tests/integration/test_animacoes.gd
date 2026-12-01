@@ -159,10 +159,12 @@ func _init() -> void:
 	var ap_e := e.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	await process_frame
 	_checar(ap_e.current_animation == "eliminado", "a eliminação toca o clipe 'eliminado' (%s)" % ap_e.current_animation)
+	# tempo real (sem depender de quantos quadros por segundo o headless roda)
+	var t0 := Time.get_ticks_msec()
 	var t := 0.0
 	while is_instance_valid(e) and t < 6.0:
 		await process_frame
-		t += 1.0 / 30.0
+		t = (Time.get_ticks_msec() - t0) / 1000.0
 	_checar(not is_instance_valid(e), "a cena de eliminação se remove sozinha (%.1f s)" % t)
 	print("ANIMACOES %s" % ("OK" if falhas == 0 else "FALHOU (%d)" % falhas))
 	quit(falhas)

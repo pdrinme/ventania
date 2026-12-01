@@ -79,6 +79,11 @@ var _acel := 0.0                  # aceleração para a frente suavizada (m/s²)
 var traje := ""                   # id do traje equipado (defina antes de entrar na árvore)
 var picareta_id := ""             # picareta cosmética (mesmos marcadores; gameplay igual)
 var fx: TrajeFx                   # efeito do traje (ex.: aquário), se houver
+var v2: PersonagemV2              # personagem reconstruído (1.14): expressões, molas, contorno próprio
+var _parado_t := 0.0              # tempo parado (variações de idle)
+var _var_espera := randf_range(5.0, 9.0)
+var _var_proxima := 1
+const OSSOS_DEDOS := ["Thumb1", "Thumb2", "Index1", "Index2", "Fingers1", "Fingers2"]
 
 
 func _ready() -> void:
@@ -91,6 +96,7 @@ func _ready() -> void:
 	_ap = _modelo.find_children("*", "AnimationPlayer", true, false)[0]
 	_montar_arvore()
 	_montar_modificadores()
+	v2 = PersonagemV2.criar(_modelo, _sk)
 	set_held(_item_pedido)
 
 
@@ -175,7 +181,20 @@ func _montar_arvore() -> void:
 	bt.connect_node("aterrissar", 1, "aterrissar_anim")
 	bt.connect_node("acenar", 0, "aterrissar")
 	bt.connect_node("acenar", 1, "acenar_anim")
-	bt.connect_node("pesado", 0, "acenar")
+	var antes_pesado := "acenar"
+	for i: int in [1, 2]:
+		var nome: String = "idle_var%d" % i
+		if not _ap.has_animation(nome):
+			continue
+		var vo := AnimationNodeOneShot.new()
+		vo.fadein_time = 0.35
+		vo.fadeout_time = 0.45
+		bt.add_node("var%d_anim" % i, _anim(nome))
+		bt.add_node("var%d" % i, vo)
+		bt.connect_node("var%d" % i, 0, antes_pesado)
+		bt.connect_node("var%d" % i, 1, "var%d_anim" % i)
+		antes_pesado = "var%d" % i
+	bt.connect_node("pesado", 0, antes_pesado)
 	bt.connect_node("pesado", 1, "pesado_anim")
 	bt.connect_node("entrada", 0, "pesado")
 	bt.connect_node("entrada", 1, "prep")
@@ -201,6 +220,20 @@ func _montar_arvore() -> void:
 		bt.connect_node(r[0], 0, ultimo)
 		bt.connect_node(r[0], 1, r[0] + "_vel")
 		ultimo = r[0]
+	# dedos fecham no que a mão segura (v2): pose "maos_fechadas" só nos dedos de cada mão
+	if _ap.has_animation("maos_fechadas"):
+		for lado: String in ["Right", "Left"]:
+			var no: String = "dedos_" + lado
+			var bl := AnimationNodeBlend2.new()
+			bl.filter_enabled = true
+			for d: String in OSSOS_DEDOS:
+				bl.set_filter_path(NodePath("%s:%s%s" % [_caminho_esqueleto(), lado, d]), true)
+			bt.add_node(no, bl)
+			# cada nó de saída só alimenta uma entrada: um clipe por mão
+			bt.add_node("maos_anim_" + lado, _anim("maos_fechadas"))
+			bt.connect_node(no, 0, ultimo)
+			bt.connect_node(no, 1, "maos_anim_" + lado)
+			ultimo = no
 	bt.connect_node("output", 0, ultimo)
 	_tree = AnimationTree.new()
 	_modelo.add_child(_tree)
@@ -386,6 +419,8 @@ func set_reach(ponto_mundo: Vector3, peso: float) -> void:
 
 func fire() -> void:
 	var cat := ItemRig.categoria(rig.item)
+	if v2:
+		v2.effort(0.35)
 	if com_arma:
 		_reagir("tiro", 1.0 if rig.item != "trovao" and rig.item != "gaviao" else 0.7)
 	rig.recoil = minf(rig.recoil + (1.4 if rig.item == "trovao" or rig.item == "gaviao" else 0.7), 2.0)
@@ -409,6 +444,40 @@ func muzzle_position() -> Vector3:
 	if _cano and is_instance_valid(_cano):
 		return _cano.global_position
 	return global_transform * Vector3(-0.2, 1.35, -0.4)
+
+
+## Levou dano (visto por quem acertou ou pelo próprio jogador): careta e clarão.
+func hurt() -> void:
+	if v2:
+		v2.hurt()
+
+
+## Personagens v2: expressão, dedos na arma, molas com o vento e variações do idle.
+func _vivo_v2(delta: float, h: float, no_chao: bool) -> void:
+	if _ap.has_animation("maos_fechadas"):
+		_tree.set("parameters/dedos_Right/blend_amount", rig.ik_d.influence if rig.ik_d.active else 0.0)
+		_tree.set("parameters/dedos_Left/blend_amount", rig.ik_e.influence if rig.ik_e.active else 0.0)
+	# variações do idle: parado há um tempo, sem nada nas mãos e no chão
+	var parado := no_chao and h < 0.2 and _agachado < 0.1 and _w_entrada < 0.01 and not derrubado \
+			and not com_arma and rig.item_node == null
+	_parado_t = _parado_t + delta if parado else 0.0
+	if _ap.has_animation("idle_var1"):
+		if _parado_t > _var_espera:
+			var n := _var_proxima if _ap.has_animation("idle_var%d" % _var_proxima) else 1
+			_tree.set("parameters/var%d/request" % n, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+			_var_proxima = 2 if n == 1 else 1
+			_parado_t = -3.5
+			_var_espera = randf_range(6.0, 12.0)
+		elif not parado:
+			for i: int in [1, 2]:
+				if _ap.has_animation("idle_var%d" % i) and _tree.get("parameters/var%d/active" % i):
+					_tree.set("parameters/var%d/request" % i, AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
+	if v2:
+		v2.esforco = rig.sprint > 0.6
+		v2.fixa = PersonagemV2.Expr.DOR if derrubado else -1
+		# o ar empurra cachecol, cabelo e capa para trás
+		v2.set_wind((-_vel * 0.22).limit_length(1.4))
+		v2.process(delta)
 
 
 func wave() -> void:
@@ -476,6 +545,7 @@ func _process(delta: float) -> void:
 			_flash.visible = false
 	_anim_estado = _estado(h)
 	_entrada(delta)
+	_vivo_v2(delta, h, flags_chao)
 	if fx:
 		fx.velocidade = Basis(Vector3.UP, rotation.y).inverse() * _vel
 	_lod_acc += delta
@@ -508,6 +578,9 @@ func _atualizar_lod() -> void:
 		_sem_contorno = longe
 		ArteContorno.set_far(_modelo, longe)
 		ArteContorno.set_far(rig.item_node, longe)
+	if v2:
+		v2.set_outline(not _sem_contorno and ArteContorno.mode() != "off")
+		v2.set_springs(_lod_passo <= 2)
 
 
 func animation_lod_step() -> int:
