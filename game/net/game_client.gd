@@ -32,6 +32,9 @@ signal bus(d: Dictionary)
 signal grenade_thrown(t: Dictionary)
 signal explosion(b: Dictionary)
 signal supply_drop(d: Dictionary)
+signal player_team(id: int, team: int)          # equipe de cada jogador (fase 5; 0 = sem equipe)
+signal downed(d: Dictionary)                      # {"killer","victim","weapon"}: alguém foi derrubado
+signal team_state(membros: Array)                 # colegas: [{"id","hp","shield","state","revive"}]
 
 const TEMPO_CONEXAO_S := 6.0
 
@@ -170,6 +173,7 @@ func _receber(dados: PackedByteArray) -> void:
 			var i := Protocol.unpack_player_info(dados)
 			player_info.emit(i["id"], i["name"])
 			player_outfit.emit(i["id"], {"traje": i["outfit"], "picareta": i["pickaxe"], "planador": i["glider"]})
+			player_team.emit(i["id"], int(i.get("team", 0)))
 		Protocol.S_PLAYER_LEFT:
 			player_left.emit(Protocol.unpack_player_left(dados))
 		Protocol.S_STATUS:
@@ -243,6 +247,12 @@ func _receber(dados: PackedByteArray) -> void:
 			var d := Protocol.unpack_drop(dados)
 			if not d.is_empty():
 				supply_drop.emit(d)
+		Protocol.S_DOWNED:
+			var dn := Protocol.unpack_downed(dados)
+			if not dn.is_empty():
+				downed.emit(dn)
+		Protocol.S_TEAM:
+			team_state.emit(Protocol.unpack_team(dados))
 
 
 func send_inputs(cmds: Array) -> void:

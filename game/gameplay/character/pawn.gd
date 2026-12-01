@@ -16,6 +16,7 @@ var crouched := false
 var grounded := false     # resultado do último passo (vem do servidor na reconciliação)
 var sprinting := false
 var sliding := false      # deslizando (agachou correndo); estado replicado em F_SLIDING
+var derrubado := false    # fase 5: derrubado (rasteja); F_DOWNED, decidido pelo servidor
 ## Entrada na partida: 0 normal, QUEDA_LIVRE, PLANADOR, NO_ONIBUS (viaja no ônibus).
 var queda := 0
 const QUEDA_LIVRE := 1
@@ -73,6 +74,8 @@ func flags() -> int:
 		f |= Protocol.F_SPRINTING
 	if sliding:
 		f |= Protocol.F_SLIDING
+	if derrubado:
+		f |= Protocol.F_DOWNED
 	return f
 
 
@@ -98,4 +101,5 @@ func apply_state(e: Protocol.EntityState) -> void:
 		set_crouched(agachado)
 	sprinting = e.flags & Protocol.F_SPRINTING != 0
 	sliding = e.flags & Protocol.F_SLIDING != 0
+	derrubado = e.flags & Protocol.F_DOWNED != 0
 	queda = e.queda

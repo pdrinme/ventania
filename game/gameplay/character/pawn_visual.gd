@@ -64,6 +64,8 @@ var _w_mergulho := 0.0
 var _w_planador := 0.0
 var _w_preparar := 0.0
 var _w_deslize := 0.0             # 0..1 pose de deslize (F_SLIDING)
+var derrubado := false            # fase 5: no chão de bruços, rastejando (F_DOWNED)
+var _w_derrubado := 0.0
 var _inclinacao := Basis()        # orientação procedural do corpo no ar (deitado, mergulho, curvas)
 var _t_ar := 0.0
 var _yaw_ant := 0.0
@@ -574,8 +576,9 @@ static func ground_lean(vel_h: float, giro: float, acel: float) -> Vector2:
 
 
 func _entrada(delta: float) -> void:
-	var pose := fall_pose(queda, _vel)
-	var no_ar := queda == Pawn.QUEDA_LIVRE or queda == Pawn.PLANADOR
+	var pose := "derrubado" if derrubado and queda == 0 else fall_pose(queda, _vel)
+	var no_ar := queda == Pawn.QUEDA_LIVRE or queda == Pawn.PLANADOR or pose == "derrubado"
+	_w_derrubado = move_toward(_w_derrubado, 1.0 if pose == "derrubado" else 0.0, delta * 4.0)
 	_w_entrada = move_toward(_w_entrada, 1.0 if (no_ar or preparando) else 0.0, delta * (6.0 if no_ar or preparando else 3.0))
 	_w_mergulho = move_toward(_w_mergulho, 1.0 if pose == "mergulho" else 0.0, delta * 2.5)
 	_w_planador = move_toward(_w_planador, 1.0 if pose == "planador" else 0.0, delta * 5.0)
@@ -586,8 +589,13 @@ func _entrada(delta: float) -> void:
 	_tree.set("parameters/prep/blend_amount", _w_preparar)
 	_t_ar += delta
 	var local := Basis(Vector3.UP, rotation.y).inverse() * _vel      # frente = -Z
-	var inc := air_tilt(pose, local, _w_mergulho)
+	var inc := air_tilt("queda_livre" if pose == "derrubado" else pose, local, _w_mergulho)
 	var osc := 0.0
+	if pose == "derrubado":
+		# de bruços no chão; rastejando, o corpo balança de um lado para o outro
+		var h := Vector2(_vel.x, _vel.z).length()
+		inc = Vector2(deg_to_rad(84.0), 0.0)
+		osc = sin(_t_ar * 7.0) * deg_to_rad(6.0) * clampf(h / Movement.DOWNED_SPEED, 0.0, 1.0)
 	if pose != "chao" and pose != "onibus":
 		osc = sin(_t_ar * (2.3 if pose != "planador" else 1.7)) * deg_to_rad(3.0 if pose != "planador" else 2.0)
 	if pose == "chao" and delta > 0.0:
@@ -605,7 +613,7 @@ func _entrada(delta: float) -> void:
 	_inclinacao = _inclinacao.slerp(alvo, clampf(delta * 5.0, 0.0, 1.0)).orthonormalized()
 	# no ar gira em torno do centro do corpo (~1 m); no chão, em torno dos pés
 	var centro := Vector3(0, 1.0 * _w_entrada, 0)
-	var t := Transform3D(_inclinacao, centro - _inclinacao * centro)
+	var t := Transform3D(_inclinacao, centro - _inclinacao * centro - Vector3(0, 0.74 * _w_derrubado, 0))
 	_modelo.transform = t * Transform3D(Basis(Vector3.UP, PI + _giro_pernas), Vector3.ZERO)
 
 
@@ -641,6 +649,16 @@ func set_fall(q: int) -> void:
 	if q == Pawn.PLANADOR:
 		# segura a barra do planador com as duas mãos
 		set_reach(global_position + Vector3(0, 1.45, 0), 1.0)
+
+
+## Derrubado (fase 5): deita de bruços e guarda o item.
+func set_downed(v: bool) -> void:
+	if v == derrubado or _sk == null:
+		return
+	derrubado = v
+	rig.holder.visible = not v and queda == 0
+	if v:
+		_t_ar = 0.0
 
 
 func set_crouched(v: bool) -> void:

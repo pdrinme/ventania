@@ -11,6 +11,7 @@ signal watch
 
 const TAM_MINI := 176.0
 
+var equipe: EquipeHud            # painel da equipe (fase 5)
 var mapa: Mapa
 var tormenta: StormVisual
 var onibus: OnibusBatalha           # rota no minimapa/mapa durante a fase do ônibus
@@ -65,6 +66,9 @@ func _ready() -> void:
 	_regiao.add_theme_font_override("font", VentaniaTheme.FONTE_FORTE)
 	_regiao.visible = false
 	topo.add_child(_regiao)
+	# equipe (fase 5): colegas com vida/escudo/derrubado
+	equipe = EquipeHud.new()
+	topo.add_child(equipe)
 
 	_aviso = _rotulo("Subtitulo")
 	_aviso.add_theme_color_override("font_color", Color("e2b8ff"))
@@ -316,6 +320,9 @@ func _process(_delta: float) -> void:
 		Protocol.MATCH_JOGO:
 			_topo.text = "%d %s  ·  %d %s" % [_estado["vivos"], "vivo" if _estado["vivos"] == 1 else "vivos",
 					eliminacoes, "eliminação" if eliminacoes == 1 else "eliminações"]
+			if int(_estado.get("equipe", 1)) > 1:
+				var n_eq := int(_estado.get("equipes", 0))
+				_topo.text = "%d %s  ·  %s" % [n_eq, "equipe" if n_eq == 1 else "equipes", _topo.text]
 			if tormenta and tormenta.active():
 				var d: Dictionary = tormenta.dados
 				if d["terminou"]:

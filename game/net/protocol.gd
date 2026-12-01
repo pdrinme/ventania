@@ -4,7 +4,7 @@ extends RefCounted
 ## Cliente envia ENTRADAS (não posições); servidor envia SNAPSHOTS do estado.
 ## Ver ARCHITECTURE §4.
 
-const GAME_PROTOCOL := 14
+const GAME_PROTOCOL := 15
 const DEFAULT_PORT := 24800
 const TICK_RATE := 30            # simulação (Hz)
 const SNAPSHOT_EVERY := 2        # snapshot a cada N ticks (15 Hz)
@@ -50,6 +50,8 @@ const S_BUS := 32            # para todos: rota do Ônibus de Batalha (o cliente
 const S_THROW := 33          # para os próximos: granada arremessada (id, dono, posição, velocidade) (v14)
 const S_BOOM := 34           # para os próximos: explosão (id da granada, posição, raio) (v14)
 const S_DROP := 35           # para todos: entrega aérea (id, posição de pouso, tick de pouso, aberta) (v14)
+const S_DOWNED := 36         # para todos: jogador derrubado (quem derrubou, quem caiu, arma) (v15)
+const S_TEAM := 37           # para cada equipe: vida, escudo e estado dos colegas (v15)
 
 const OP_BUILD := 7          # resultado (S_INV_RESULT) de C_BUILD
 const OP_EDIT := 8           # resultado (S_INV_RESULT) de C_EDIT
@@ -96,6 +98,7 @@ const F_DEAD := 8
 const F_DUMMY := 16
 const F_AIMING := 32
 const F_SLIDING := 64         # deslizando (v13)
+const F_DOWNED := 128         # derrubado: rasteja e espera a equipe reanimar (v15)
 
 # ação em andamento (EntityState.action): anima o personagem para todos
 const ACT_NONE := 0
@@ -104,6 +107,7 @@ const ACT_USE := 2
 const ACT_CHEST := 3
 const ACT_SWING := 4         # golpe de picareta (progress = fase do golpe)
 const ACT_SWING_B := 5       # golpe seguinte da sequência (alterna o lado)
+const ACT_REVIVE := 6        # reanimando um colega derrubado (v15)
 
 const INPUT_REDUNDANCY := 3      # cada pacote repete as últimas N entradas (perda de pacote)
 
@@ -294,7 +298,8 @@ static func unpack_reject(data: PackedByteArray) -> String:
 
 
 ## v10: + traje equipado; v11: + picareta e planador (ids do catálogo; vazio = padrão).
-static func pack_player_info(id: int, name: String, outfit := "", pickaxe := "", glider := "") -> PackedByteArray:
+## v15: + equipe (0 = sem equipe).
+static func pack_player_info(id: int, name: String, outfit := "", pickaxe := "", glider := "", team := 0) -> PackedByteArray:
 	var b := _buf()
 	b.put_u8(S_PLAYER_INFO)
 	b.put_u16(id)
@@ -302,16 +307,19 @@ static func pack_player_info(id: int, name: String, outfit := "", pickaxe := "",
 	b.put_utf8_string(outfit.substr(0, 32))
 	b.put_utf8_string(pickaxe.substr(0, 32))
 	b.put_utf8_string(glider.substr(0, 32))
+	b.put_u8(clampi(team, 0, 255))
 	return b.data_array
 
 
 static func unpack_player_info(data: PackedByteArray) -> Dictionary:
 	var b := _reader(data)
 	b.seek(1)
-	var r := {"id": b.get_u16(), "name": b.get_utf8_string(), "outfit": "", "pickaxe": "", "glider": ""}
+	var r := {"id": b.get_u16(), "name": b.get_utf8_string(), "outfit": "", "pickaxe": "", "glider": "", "team": 0}
 	for campo in ["outfit", "pickaxe", "glider"]:
 		if b.get_position() + 4 <= data.size():
 			r[campo] = b.get_utf8_string()
+	if b.get_position() + 1 <= data.size():
+		r["team"] = b.get_u8()
 	return r
 
 
@@ -498,6 +506,53 @@ static func unpack_drop(data: PackedByteArray) -> Dictionary:
 	var b := _reader(data)
 	b.seek(1)
 	return {"id": b.get_u16(), "pos": _get_v3(b), "land_tick": b.get_u32(), "open": b.get_u8() == 1}
+
+
+## Derrubado (v15): quem derrubou, quem caiu e a arma (índice do ItemDB).
+static func pack_downed(quem: int, vitima: int, arma: int) -> PackedByteArray:
+	var b := _buf()
+	b.put_u8(S_DOWNED)
+	b.put_u16(quem)
+	b.put_u16(vitima)
+	b.put_u8(clampi(arma, 0, 255))
+	return b.data_array
+
+
+static func unpack_downed(data: PackedByteArray) -> Dictionary:
+	if data.size() != 6:
+		return {}
+	var b := _reader(data)
+	b.seek(1)
+	return {"killer": b.get_u16(), "victim": b.get_u16(), "weapon": b.get_u8()}
+
+
+## Equipe (v15): [{"id","hp","shield","state" (0 de pé, 1 derrubado, 2 fora),"revive" 0..1}].
+static func pack_team(membros: Array) -> PackedByteArray:
+	var b := _buf()
+	b.put_u8(S_TEAM)
+	b.put_u8(mini(membros.size(), 8))
+	for i in mini(membros.size(), 8):
+		var m: Dictionary = membros[i]
+		b.put_u16(m["id"])
+		b.put_u8(clampi(int(m.get("hp", 0)), 0, 255))
+		b.put_u8(clampi(int(m.get("shield", 0)), 0, 255))
+		b.put_u8(clampi(int(m.get("state", 0)), 0, 2))
+		b.put_u8(clampi(roundi(float(m.get("revive", 0.0)) * 255.0), 0, 255))
+	return b.data_array
+
+
+static func unpack_team(data: PackedByteArray) -> Array:
+	if data.size() < 2:
+		return []
+	var b := _reader(data)
+	b.seek(1)
+	var n := b.get_u8()
+	if data.size() != 2 + n * 6:
+		return []
+	var out := []
+	for i in n:
+		out.append({"id": b.get_u16(), "hp": b.get_u8(), "shield": b.get_u8(), "state": b.get_u8(), "revive": b.get_u8() / 255.0})
+	return out
 
 
 ## fins: Array de {"end": Vector3, "hit": bool}
@@ -707,15 +762,19 @@ static func pack_match(m: Dictionary) -> PackedByteArray:
 	b.put_u8(clampi(m["total"], 0, 255))
 	b.put_u32(clampi(m["resta_ms"], 0, 0x7FFFFFFF))
 	b.put_u16(m.get("vencedor", 0))
+	b.put_u8(clampi(int(m.get("equipe", 1)), 1, 255))
+	b.put_u8(clampi(int(m.get("equipes", 0)), 0, 255))
 	return b.data_array
 
 
+## v15: + "equipe" (tamanho: 1 solo, 2 duplas, 4 quartetos) e "equipes" (equipes vivas).
 static func unpack_match(data: PackedByteArray) -> Dictionary:
-	if data.size() != 10:
+	if data.size() != 12:
 		return {}
 	var b := _reader(data)
 	b.seek(1)
-	return {"estado": b.get_u8(), "vivos": b.get_u8(), "total": b.get_u8(), "resta_ms": b.get_u32(), "vencedor": b.get_u16()}
+	return {"estado": b.get_u8(), "vivos": b.get_u8(), "total": b.get_u8(), "resta_ms": b.get_u32(), "vencedor": b.get_u16(),
+			"equipe": b.get_u8(), "equipes": b.get_u8()}
 
 
 ## Tormenta.to_dict()

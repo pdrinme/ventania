@@ -43,6 +43,8 @@ func rewound(id: int, view_tick: int, atual: Vector3, agachado: bool) -> Array:
 ## [ação, progresso 0..1] para animar o personagem nos outros clientes.
 func action_of(c: GameServer.Cliente) -> Array:
 	var passos := float(c.simulados)
+	if c.reanimando != 0 and c.interact_steps > 0:
+		return [Protocol.ACT_REVIVE, clampf(c.interact_steps / float(Equipes.revive_steps()), 0.0, 1.0)]
 	if c.reload_end >= 0.0 and c.reload_total > 0.0:
 		return [Protocol.ACT_RELOAD, clampf(1.0 - (c.reload_end - passos) / c.reload_total, 0.0, 1.0)]
 	if c.use_end >= 0.0 and c.use_total > 0.0:
@@ -60,6 +62,16 @@ func action_of(c: GameServer.Cliente) -> Array:
 # ---------- por entrada ----------
 
 func process(c: GameServer.Cliente, cmd: Protocol.InputCmd) -> void:
+	if c.derrubado:
+		# derrubado (fase 5): só rasteja; nada de tiro, item, construção ou interação
+		_cancelar(c)
+		_soltar_bau(c)
+		c.reanimando = 0
+		c.prev_fire = cmd.has(Protocol.BTN_FIRE)
+		c.prev_reload = cmd.has(Protocol.BTN_RELOAD)
+		c.prev_interact = cmd.has(Protocol.BTN_INTERACT)
+		c.aiming = false
+		return
 	if c.pawn.queda != 0:
 		# no ônibus, em queda ou planando: sem tiro, golpe, interação ou troca de item
 		c.prev_fire = cmd.has(Protocol.BTN_FIRE)
@@ -238,7 +250,24 @@ func _interagir(c: GameServer.Cliente, cmd: Protocol.InputCmd) -> void:
 	var pos := c.pawn.global_position
 	if not cmd.has(Protocol.BTN_INTERACT):
 		_soltar_bau(c)
+		c.reanimando = 0
 		return
+	# colega derrubado perto: reanimar tem prioridade sobre baús e loot (fase 5)
+	var colega: GameServer.Cliente = server.partida.downed_teammate_near(c) if server.partida else null
+	if colega:
+		if c.interact_chest >= 0:
+			_soltar_bau(c)
+		c.interact_steps = c.interact_steps + 1 if c.reanimando == colega.id else 1
+		c.reanimando = colega.id
+		c.interact_chest = -1
+		if c.interact_steps >= Equipes.revive_steps():
+			server.partida.revive(colega, c)
+			c.interact_steps = 0
+			c.reanimando = 0
+		return
+	if c.reanimando != 0:
+		c.reanimando = 0
+		c.interact_steps = 0
 	# entrega aérea pousada: segura Interagir para abrir (como um baú, mais demorado)
 	var ent := server.entregas.nearest(pos)
 	if ent >= 0:
@@ -422,8 +451,8 @@ func _disparar(c: GameServer.Cliente, cmd: Protocol.InputCmd, s: Inventory.Slot,
 func _alvos(atirador: GameServer.Cliente, view_tick: int) -> Array:
 	var out := []
 	for o: GameServer.Cliente in server.clientes.values():
-		if o == atirador or o.pawn == null or o.dead:
-			continue
+		if o == atirador or o.pawn == null or o.dead or Equipes.same(atirador.equipe, o.equipe):
+			continue                    # colegas de equipe: o tiro passa (fase 5)
 		var r := rewound(o.id, view_tick, o.pawn.global_position, o.pawn.crouched)
 		out.append({"id": o.id, "pos": r[0], "crouched": r[1], "cliente": o})
 	for b in server.bonecos:
@@ -434,6 +463,10 @@ func _alvos(atirador: GameServer.Cliente, view_tick: int) -> Array:
 func apply_damage(atirador: GameServer.Cliente, alvo: Dictionary, dano: int, cabeca: bool, pos: Vector3, arma: String) -> void:
 	if server.partida and alvo.has("cliente") and not server.partida.dano_ativo():
 		return                          # espera/contagem/fim: sem dano entre jogadores
+	if alvo.has("cliente"):
+		var v0: GameServer.Cliente = alvo["cliente"]
+		if v0 != atirador and Equipes.same(atirador.equipe, v0.equipe):
+			return                      # sem fogo amigo (fase 5)
 	var vit: Vitals = alvo["cliente"].vit if alvo.has("cliente") else alvo["boneco"]["vit"]
 	var r := vit.take_damage(dano)
 	GameServer.add_stat(atirador, "dano", dano)
@@ -460,6 +493,11 @@ func apply_damage(atirador: GameServer.Cliente, alvo: Dictionary, dano: int, cab
 func eliminate(v: GameServer.Cliente, quem: int, arma: String) -> void:
 	if v.dead:
 		return
+	# com algum colega de pé, cai derrubado em vez de sair (fase 5). Cair do mapa elimina.
+	if server.partida and v.pawn and v.pawn.global_position.y >= server.world.death_height() and server.partida.should_knock(v):
+		_cancelar(v)
+		server.partida.knock(v, quem, arma)
+		return
 	if server.partida and server.partida.on_elimination(v, quem):
 		# fora da partida em andamento (espera): só volta para a área de espera
 		v.vit.reset()
@@ -471,6 +509,8 @@ func eliminate(v: GameServer.Cliente, quem: int, arma: String) -> void:
 	server.loot.drop_inventory(v.inv, v.pawn.global_position)   # a picareta fica com o jogador
 	server.broadcast(Protocol.pack_elim(quem, v.id, ItemDB.index_of(arma)), true)
 	v.dirty = true
+	if server.partida:
+		server.partida.after_elimination(v)
 
 
 ## Bonecos regeneram a vida 3 s depois do último acerto.

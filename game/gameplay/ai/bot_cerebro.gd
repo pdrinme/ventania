@@ -227,6 +227,13 @@ func _caindo(cmd: Protocol.InputCmd) -> void:
 func _decidir() -> void:
 	_perceber()
 	var pos := c.pawn.global_position
+	# derrubado (fase 5): rasteja até o colega de pé mais perto
+	if c.derrubado:
+		if estado != "derrubado":
+			estado = "derrubado"
+			alvo = Vector3.INF
+		_definir_alvo()
+		return
 	var visivel := inimigo != 0 and server.tick - visto_tick < Protocol.TICK_RATE * 1.5
 	var dist_ini := pos.distance_to(inimigo_pos) if inimigo else 1e9
 	var arma := _melhor_arma(dist_ini if inimigo else 30.0)
@@ -269,6 +276,10 @@ func _decidir() -> void:
 	if dif["coleta"] and int(c.inv.materials.get("madeira", 0)) < 60 and not visivel:
 		notas["coletar"] = 0.25
 	notas["explorar"] = 0.2
+	# colega derrubado: vai reanimar (se não estiver no meio de um tiroteio de perto)
+	var caido := _colega_derrubado()
+	if caido and not (visivel and dist_ini < 14.0) and pos.distance_to(caido.pawn.global_position) < 80.0:
+		notas["reanimar"] = 0.9
 	# inércia: o estado atual ganha um pouco (evita trocar de ideia a cada decisão);
 	# recuar tem compromisso mínimo de tempo
 	if notas.has(estado):
@@ -305,8 +316,8 @@ func _perceber() -> void:
 	var melhor_d := float(dif["alcance_visao_m"])
 	var melhor_pos := Vector3.ZERO
 	for o: GameServer.Cliente in server.clientes.values():
-		if o == c or o.pawn == null or o.dead or o.pawn.queda == Pawn.NO_ONIBUS:
-			continue
+		if o == c or o.pawn == null or o.dead or o.pawn.queda == Pawn.NO_ONIBUS or Equipes.same(c.equipe, o.equipe):
+			continue                    # colegas de equipe não são alvo (fase 5)
 		var p := o.pawn.global_position
 		var d := meu.distance_to(p)
 		if d > melhor_d:
@@ -344,8 +355,14 @@ func _perceber() -> void:
 
 
 func _definir_alvo() -> void:
-	_alvo_3d = estado in ["combater", "saquear", "bau", "perseguir", "investigar", "cobertura", "ordem", "explorar"]
+	_alvo_3d = estado in ["combater", "saquear", "bau", "perseguir", "investigar", "cobertura", "ordem", "explorar", "reanimar", "derrubado"]
 	match estado:
+		"reanimar":
+			var caido := _colega_derrubado()
+			alvo = caido.pawn.global_position if caido else Vector3.INF
+		"derrubado":
+			var amigo := _colega_de_pe()
+			alvo = amigo.pawn.global_position if amigo else Vector3.INF
 		"combater":
 			alvo = inimigo_pos
 		"saquear":
@@ -403,6 +420,17 @@ func _executar(cmd: Protocol.InputCmd) -> void:
 	_alterna = not _alterna
 	var pos := c.pawn.global_position
 	match estado:
+		"derrubado":
+			_andar(cmd, false)
+			return
+		"reanimar":
+			var caido := _colega_derrubado()
+			if caido == null:
+				_prox_decisao = server.tick
+				return
+			if pos.distance_to(caido.pawn.global_position) < Equipes.REANIMAR_RAIO - 0.6:
+				cmd.buttons |= Protocol.BTN_INTERACT      # segura até levantar o colega
+				return
 		"combater":
 			_combater(cmd)
 			return
@@ -976,3 +1004,31 @@ func _construir_parede(de: Vector3) -> void:
 	var alvo_g := Grade.target(0, c.pawn.global_position, atan2(-d.x, -d.z), 0.0)
 	if server.build.try_build(c, {"escolha": 0, "material": mat, "cell": alvo_g["cell"], "rot": alvo_g["rot"]}) == Inventory.Err.OK:
 		_construiu_tick = server.tick           # a estatística "construcoes" conta no BuildServer
+
+
+# ---------------- equipe (fase 5) ----------------
+
+## Colega derrubado mais perto (vivo, na partida), ou null.
+func _colega_derrubado() -> GameServer.Cliente:
+	return _colega(true)
+
+
+## Colega de pé mais perto, ou null.
+func _colega_de_pe() -> GameServer.Cliente:
+	return _colega(false)
+
+
+func _colega(derrubado: bool) -> GameServer.Cliente:
+	if c.equipe == 0 or server.partida == null:
+		return null
+	var melhor: GameServer.Cliente = null
+	var melhor_d := 1e9
+	for id in server.partida.vivos:
+		var o := server.client_by_id(id)
+		if o == null or o == c or o.equipe != c.equipe or o.dead or o.pawn == null or o.derrubado != derrubado:
+			continue
+		var d := o.pawn.global_position.distance_to(c.pawn.global_position)
+		if d < melhor_d:
+			melhor = o
+			melhor_d = d
+	return melhor
