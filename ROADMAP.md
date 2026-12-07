@@ -952,3 +952,15 @@ Plano completo no doc "Ventania: auditoria e plano de reconstrução dos persona
 - ✅ **Animações**: corrida e trote mais inclinados para a frente; braços do pulo não cruzam mais o rosto.
 - Print: `docs/art/personagens_polimento_1.14.1.jpg`.
 
+## v1.15.0 — personagens sobre base profissional (KayKit CC0)
+
+Os modelos esculpidos por código (1.14) foram descartados: formas primitivas não chegavam no nível pedido.
+
+- ✅ **Base nova**: personagens KayKit Adventurers (Kay Lousberg, CC0), com topologia, rig e paleta feitos por artista, e a biblioteca de animações KayKit (CC0).
+- ✅ **11 trajes montados** misturando cabeças, corpos, capas e chapéus dos personagens-base, com cores próprias e props KayKit: abóbora no Espantalho, caixote de entregas no Entregador, tanque (barril) no Faz-Tudo, lanterna no Explorador, cacto no chapéu da Botânica.
+- ✅ **Proporção ajustada à hitbox**: pernas +35% e cabeça em 60% do original (cabeça em ~1,62 m, como a hitbox).
+- ✅ **Animações de artista**: idle, caminhada, trote e corrida (tempo ajustado à velocidade do jogo), agachado e andar agachado, pulo, queda, pouso, eliminação, aceno, rastejar, interagir, pegar, dano e 2 variações de idle; reações de tiro, recarga e troca somadas ao tronco.
+- ✅ Esqueleto com os nomes humanoides que o jogo usa: armas, mira e hitbox continuam iguais.
+- ✅ Skills de gamedev (gamedev-skills/awesome-gamedev-agent-skills) instaladas em `.claude/skills`.
+- Print: `docs/art/personagens_kaykit_1.15.0.jpg`, `docs/art/animacoes_kaykit_1.15.0.jpg`.
+
