@@ -63,6 +63,7 @@ ser conferida na origem no momento do download.
 |---|---|---|
 | Modelos low-poly, props, UI, áudio | Kenney (kenney.nl) | CC0 |
 | Personagens e animações low-poly | Quaternius | CC0 |
+| Personagens, animações e props (em uso nos 11 trajes) | KayKit, Kay Lousberg (kaylousberg.com; github.com/KayKit-Game-Assets) | CC0 |
 | Modelos variados | Poly Pizza | Varia por modelo (CC0 / CC-BY) |
 | Texturas | ambientCG, Poly Haven | CC0 |
 | Efeitos sonoros | Freesound (filtrar por CC0/CC-BY) | Varia |

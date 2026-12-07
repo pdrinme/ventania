@@ -153,22 +153,25 @@ python3.13 -m venv .venv-bpy
 .venv-bpy/bin/python tools/assets/blender/export_glb.py --blend <arquivo.blend> --categoria <cat> --id <id>
 ```
 
-### Personagens v2 (v1.14.0): esculpidos por código
+### Personagens (v1.15.0): base KayKit CC0 customizada
 
-Os trajes refeitos na 1.14 saem de `tools/assets/personagens_v2/` e não de modelagem à mão:
+Os 11 trajes partem dos personagens KayKit Adventurers (Kay Lousberg, CC0) e das
+animações KayKit Character Animations 1.1 (CC0), em `assets_src/terceiros/kaykit/`.
+Quem monta cada skin é `tools/assets/personagens_kk/`:
 
 | Arquivo | Papel |
 |---|---|
-| `sdf.py` | formas com distância assinada (esfera, elipsoide, cápsula, caixa, toro, cilindro) unidas com suavidade; cada forma tem material e osso |
-| `esqueleto.py` | esqueleto v2: nomes humanoides da Godot + `UpperChest`, dedos (`Thumb1/2`, `Index1/2`, `Fingers1/2`), `Toes` e cadeias `Sec_<nome>_<i>` (cachecol, rabo, capa, pluma) que a Godot balança com `SpringBoneSimulator3D` |
-| `corpo.py` | tipos de corpo (herói, ágil, pesado, magro, colosso) e peças: tronco, cabeça, braços, mãos com dedos, pernas, calçados |
-| `escultura.py` | marching cubes → Decimate (rosto e mãos preservados) → pesos calculados do volume → UV com a ilha do rosto no canto → textura assada |
-| `textura.py` | padrões (tecido, jeans, tricô, metal, listras…), AO, linhas de tinta e o rosto em 4 expressões (normal, piscando, esforço, dor) |
-| `animacao.py` | todos os clipes por código: FK + IK de perna com calcanhar/ponta, pés plantados, curvas Catmull-Rom com atraso por parte do corpo, estilo por skin e variações de idle |
-| `skins.py` | uma função por traje: proporções, roupas, rosto, cores e estilo de animação |
-| `gerar.py` | gera tudo: `.venv-bpy/bin/python tools/assets/personagens_v2/gerar.py [ids] [--sem-anim]` |
+| `skins.py` | uma entrada por traje: partes de cada personagem-base (cabeça do Knight, corpo do Rogue...), cores por faixa da paleta 8x4, props KayKit presos a um osso (abóbora, caixote, barril, lanterna, cacto) |
+| `converter.py` | tira armas e ossos de controle; reproporciona (pernas +35%, cabeça 60%) para caber na hitbox (cabeça em ~1,62 m); renomeia os ossos para os nomes do jogo (Hips, Spine, Chest, Head, LeftUpperArm, LeftHand...); junta tudo numa malha com um atlas 1024 px; escolhe e renomeia os clipes, ajusta o tempo da locomoção à velocidade do jogo e cria as reações de tronco; exporta |
 
-Dependências extras no `.venv-bpy`: `numpy`, `scikit-image`, `scipy`, `pillow`. Cada traje leva ~30 s, sai com ~8 000 triângulos, 1 material (`MP_<id>`) e 1 textura de 1024 px. Na importação, `post_import.gd` troca `MP_*` pelo shader `toon_personagem.gdshader` (contorno como `next_pass`) e o jogo troca a expressão pelo uniform `expressao`. Captura: `tests/capturar_v2.gd`.
+```bash
+.venv-bpy/bin/python tools/assets/personagens_kk/converter.py [ids...]
+```
+
+Cada traje sai com ~3 400 a 4 900 triângulos, 23 ossos, 1 material (`MK_<id>`) e 27 clipes
+(idle, caminhar, andar, correr, agachado, agachado_andar, pular, queda, aterrissar, eliminado,
+acenar, rastejar, interagir, pegar, dano, 2 variações de idle e as reações). Vitrine:
+`tests/capturar_skins.gd`.
 
 ## 7. Testes do pipeline
 
