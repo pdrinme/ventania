@@ -162,13 +162,20 @@ Quem monta cada skin é `tools/assets/personagens_kk/`:
 | Arquivo | Papel |
 |---|---|
 | `skins.py` | uma entrada por traje: partes de cada personagem-base (cabeça do Knight, corpo do Rogue...), cores por faixa da paleta 8x4, props KayKit presos a um osso (abóbora, caixote, barril, lanterna, cacto) |
+| `acessorios.py` | peças de identidade modeladas por código no estilo KayKit (chanfro, gradiente na paleta): aquário com castelinho, escafandro, cabeça de monitor com giroflex, capacete fechado, planeta com anel e lua, saco de estopa, corvo, gorro de aviador, mochila-hélice, telescópio, crista de raio, nuvens, cogumelos... Óculos, toucas e coroas são ajustados à superfície real da cabeça por raios (BVH). Cada skin ganha uma paleta própria (`<id>_acessorios.png`, 8x4) que entra no atlas; vidro e água do aquário usam `M_vidro_ventania`/`M_agua_ventania` |
 | `converter.py` | tira armas e ossos de controle; reproporciona (pernas +35%, cabeça 60%) para caber na hitbox (cabeça em ~1,62 m); renomeia os ossos para os nomes do jogo (Hips, Spine, Chest, Head, LeftUpperArm, LeftHand...); junta tudo numa malha com um atlas 1024 px; escolhe e renomeia os clipes, ajusta o tempo da locomoção à velocidade do jogo e cria as reações de tronco; exporta |
 
 ```bash
 .venv-bpy/bin/python tools/assets/personagens_kk/converter.py [ids...]
+# prévia rápida (render Eevee em /tmp/previa, sem animar nem exportar)
+xvfb-run -a .venv-bpy/bin/python tools/assets/personagens_kk/converter.py <id> --previa
 ```
 
-Cada traje sai com ~3 400 a 4 900 triângulos, 23 ossos, 1 material (`MK_<id>`) e 27 clipes
+Desde a 1.15.1 cada traje segue o próprio conceito (descrição da loja e do passe, visual
+da 1.7): o Capitão Maré tem cabeça de aquário, o Faz-Tudo cara de monitor, o Astrônomo
+cabeça de planeta e assim por diante; a base KayKit dá o corpo, o rig e as animações.
+
+Cada traje sai com ~5 000 a 8 000 triângulos, 23 ossos, 1 material (`MK_<id>`; o Capitão tem mais 2, vidro e água) e 27 clipes
 (idle, caminhar, andar, correr, agachado, agachado_andar, pular, queda, aterrissar, eliminado,
 acenar, rastejar, interagir, pegar, dano, 2 variações de idle e as reações). Vitrine:
 `tests/capturar_skins.gd`.

@@ -14,6 +14,10 @@ cores: {personagem ou textura de prop: {(coluna, linha): "#rrggbb"}} sobre a pal
   Knight:    (1,0) cabelo, (3,0) armadura, (7,0) armadura 2, (7,1) malha escura,
              (6,0) couro, (0,1) capa e rosa do peito, (2,1) placas, (4,0) juntas
 props: acessórios KayKit presos a um osso (ver converter.props).
+acessorios: peças modeladas de identidade (acessorios.py), [(nome, {args})].
+
+Cada skin segue o próprio conceito desde a 1.7 (descrições da loja e do passe):
+só o acabamento mudou, o personagem continua o mesmo.
 """
 
 CORPO = ["Body", "ArmLeft", "ArmRight", "LegLeft", "LegRight"]
@@ -25,85 +29,95 @@ def _de(base, partes):
 
 
 SKINS = {
-    # Recruta: o herói padrão. Cabelo castanho, corta-vento teal com lenço amarelo,
-    # calça cáqui, botas marrons.
+    # Recruta: o herói padrão. Cabelo castanho, óculos de proteção na testa,
+    # camiseta ciano com gola coral, jeans e tênis.
     "recruta_base_01": {
         "pecas": ["Knight:Head"] + _de("Rogue", CORPO),
-        "cores": {"Knight": {(1, 0): "#7a4524", (0, 0): PELE["media"]},
-                  "Rogue": {(0, 1): "#1fa3a3", (1, 1): "#f2c14e", (7, 1): "#c9a66b", (3, 2): "#6b4027",
-                            (5, 2): "#36404d", (6, 0): "#6b4027", (0, 0): PELE["media"]}},
+        "cores": {"Knight": {(1, 0): "#6b3a1f", (0, 0): PELE["media"]},
+                  "Rogue": {(0, 1): "#2ec4d6", (1, 1): "#ff7a6b", (7, 1): "#3a5fa8", (3, 2): "#f2f2f2",
+                            (5, 2): "#8a5a2b", (6, 0): "#6b4027", (5, 0): "#6b4027", (0, 0): PELE["media"]}},
+        "acessorios": [("oculos", {"aro": "#7d8a99", "lente": "#8fe3ff", "tira": "#3a2a20"})],
     },
-    # Brisa: ágil. Rabo de cavalo escuro, jaqueta lilás, calça teal, botas amarelas.
+    # Brisa: a outra recruta. Cabelo castanho, óculos na testa, blusa lilás com
+    # gola turquesa, calça verde-oliva.
     "recruta_brisa_01": {
-        "pecas": ["Rogue:Head"] + _de("Mage", CORPO),
-        "cores": {"Rogue": {(1, 0): "#2a1a14", (0, 0): PELE["morena"]},
-                  "Mage": {(0, 1): "#9b6ef0", (4, 0): "#ff9a3c", (5, 0): "#ff9a3c", (7, 1): "#1f8a8a",
-                           (3, 2): "#ffd23c", (7, 2): PELE["morena"], (0, 0): PELE["morena"]}},
+        "pecas": ["Rogue:Head"] + _de("Rogue", CORPO),
+        "cores": {"Rogue": {(1, 0): "#7a4524", (0, 0): PELE["clara"], (0, 1): "#a77cf0", (1, 1): "#2ec4c4",
+                            (7, 1): "#6b8a3a", (3, 2): "#9b6ef0", (5, 2): "#8a5a2b", (6, 0): "#6b4027",
+                            (5, 0): "#6b4027"}},
+        "acessorios": [("oculos", {"aro": "#7d8a99", "lente": "#8fe3ff", "tira": "#3a2a20"})],
     },
-    # Capitão Maré: velho lobo do mar. Barba branca, casaco azul-marinho com capa,
-    # botões e faixa dourada.
+    # Capitão Maré: onde deveria haver uma cabeça, há um aquário (peixinhos, bolhas
+    # e um castelinho) com quepe de capitão; o resto é robô de metal e rebite.
     "capitao_mare_01": {
-        "pecas": ["Barbarian:Head", "Barbarian:Cape"] + _de("Barbarian", CORPO),
-        "cores": {"Barbarian": {(1, 0): "#f4f1ea", (0, 1): "#1f3f73", (1, 1): "#1f3f73", (2, 1): "#f2c14e",
-                                (7, 0): "#16294d", (6, 0): "#3a2a20", (7, 1): "#e9e4d8", (3, 2): "#2a2026",
-                                (0, 0): PELE["clara"]}},
+        "pecas": _de("Knight", CORPO),
+        "cores": {"Knight": {(3, 0): "#eef1f5", (7, 0): "#2c4f96", (2, 1): "#f2c14e", (7, 1): "#9aa6ad",
+                             (6, 0): "#2c4f96", (0, 1): "#f2c14e", (4, 0): "#c9d2da"}},
+        "acessorios": [("aquario", {}), ("castelinho", {})],
     },
-    # Entregador: uniforme vermelho e amarelo e o caixote de entregas nas costas.
+    # Entregador: capacete fechado vermelho, mochila térmica gigante, tênis de corrida.
     "entregador_01": {
-        "pecas": ["Knight:Head"] + _de("Rogue", CORPO),
-        "cores": {"Knight": {(1, 0): "#1b1412", (0, 0): PELE["escura"]},
-                  "Rogue": {(0, 1): "#d8443c", (1, 1): "#ffd23c", (7, 1): "#2f3a4f", (3, 2): "#f7f3ea",
-                            (5, 2): "#ffd23c", (6, 0): "#2f3a4f", (0, 0): PELE["escura"]}},
-        "props": [{"arq": "crate.gltf", "osso": "chest", "tam": 0.8, "pos": (0, 0.42, 0.0)}],
+        "pecas": _de("Rogue", CORPO),
+        "cores": {"Rogue": {(0, 1): "#d8443c", (1, 1): "#ffd23c", (7, 1): "#8a8f99", (3, 2): "#f7f3ea",
+                            (5, 2): "#26262b", (6, 0): "#26262b", (5, 0): "#26262b", (0, 0): PELE["escura"]}},
+        "acessorios": [("capacete_moto", {}), ("mochila_entrega", {})],
     },
-    # Escafandro: mergulhador de latão. Capacete fechado de cobre, roupa de lona.
+    # Escafandro: capacete de latão com três vigias, peitoral rebitado, roupa de
+    # lona e botas de chumbo.
     "escafandro_01": {
-        "pecas": _de("Knight", CORPO + ["Head", "Helmet"]),
-        "cores": {"Knight": {(3, 0): "#c98b3a", (7, 0): "#a8692c", (2, 1): "#e0b25a", (7, 1): "#6d7f86",
-                             (6, 0): "#4a3424", (0, 1): "#3fb3c9", (4, 0): "#7a4f22"}},
+        "pecas": _de("Knight", CORPO),
+        "cores": {"Knight": {(3, 0): "#efe3c2", (7, 0): "#d8c8a0", (2, 1): "#c98b3a", (7, 1): "#5d6b77",
+                             (6, 0): "#6b4a2a", (0, 1): "#c98b3a", (4, 0): "#8a5a2b"}},
+        "acessorios": [("escafandro", {}), ("peitoral_rebitado", {})],
     },
-    # Faz-Tudo: robô de manutenção amarelo, com tanque (barril) nas costas.
+    # Faz-Tudo: robô de manutenção com cara de monitor e giroflex na antena.
     "faz_tudo_01": {
-        "pecas": _de("Knight", CORPO + ["Head", "Helmet"]),
-        "cores": {"Knight": {(3, 0): "#8fa3b3", (7, 0): "#ff8a2a", (2, 1): "#c9d6df", (7, 1): "#2a2e36",
-                             (6, 0): "#ff8a2a", (0, 1): "#3fe0c9", (4, 0): "#2a2e36"},
-                  "dungeon_texture": {}},
-        "props": [{"arq": "barrel_small.glb", "tex": "dungeon_texture.png", "osso": "chest", "tam": 0.7, "pos": (0, 0.4, 0.0)}],
+        "pecas": _de("Knight", CORPO),
+        "cores": {"Knight": {(3, 0): "#b8c4cc", (7, 0): "#ffcc33", (2, 1): "#ffcc33", (7, 1): "#5d6b77",
+                             (6, 0): "#3a3f47", (0, 1): "#ff8a2a", (4, 0): "#5d6b77"}},
+        "acessorios": [("cabeca_tv", {})],
     },
-    # Espantalho: cabeça de abóbora, roupa de saco remendada.
+    # Espantalho: saco de estopa costurado, chapéu de palha, camisa vermelha,
+    # jardineira remendada e um corvo que não sai do ombro.
     "espantalho_01": {
-        "pecas": _de("Barbarian", CORPO),
-        "cores": {"Barbarian": {(0, 1): "#b5894e", (1, 1): "#8a6a3a", (2, 1): "#e8c66a", (6, 0): "#6b4a2a",
-                                (7, 1): "#5d7a3a", (3, 2): "#4a3424", (7, 2): "#c9a66b", (0, 0): "#c9a66b"}},
-        "props": [{"arq": "pumpkin_orange_jackolantern.gltf", "osso": "head", "tam": 1.05, "pos": (0, 0, 0.45)}],
+        "pecas": _de("Rogue", CORPO),
+        "cores": {"Rogue": {(0, 1): "#d8443c", (1, 1): "#d8b27a", (7, 1): "#3a5fa8", (3, 2): "#6b4027",
+                            (5, 2): "#d8b27a", (6, 0): "#6b4027", (5, 0): "#6b4027", (0, 0): "#d8b27a"}},
+        "acessorios": [("saco_espantalho", {}), ("corvo", {}), ("remendos", {})],
     },
-    # Explorador: ruivo de lenço, roupa cáqui de expedição, mochila-capa e lanterna no cinto.
+    # Explorador das Nuvens: gorro de aviador, óculos enormes, gola de pelúcia e
+    # mochila-hélice. Jaqueta vermelha e jeans.
     "explorador_01": {
-        "pecas": ["Knight:Head", "Rogue:Cape"] + _de("Rogue", CORPO),
-        "cores": {"Knight": {(1, 0): "#c2552b", (0, 0): PELE["clara"]},
-                  "Rogue": {(0, 1): "#c9a66b", (1, 1): "#8a5a2b", (7, 1): "#7a5a3a", (3, 2): "#4a3424",
-                            (5, 2): "#6b4027", (6, 0): "#6b4027", (0, 0): PELE["clara"]}},
-        "props": [{"arq": "lantern_hanging.gltf", "osso": "hips", "tam": 0.42, "pos": (0.36, -0.05, -0.12)}],
+        "pecas": ["Knight:Head"] + _de("Rogue", CORPO),
+        "cores": {"Knight": {(1, 0): "#6b3a1f", (0, 0): PELE["morena"]},
+                  "Rogue": {(0, 1): "#c8453a", (1, 1): "#f2ead8", (7, 1): "#3a5fa8", (3, 2): "#6b4027",
+                            (5, 2): "#8a5a2b", (6, 0): "#6b4027", (5, 0): "#6b4027", (0, 0): PELE["morena"]}},
+        "acessorios": [("gorro_aviador", {}), ("cachecol", {}), ("mochila_helice", {})],
     },
-    # Botânica: chapéu grande verde com um cacto em vaso, túnica verde e avental.
+    # Botânico: madeira, musgo, cogumelos nos ombros e uma flor de vento na cabeça.
     "botanico_01": {
-        "pecas": ["Rogue:Head", "Mage:Hat"] + _de("Mage", CORPO),
-        "cores": {"Rogue": {(1, 0): "#c2552b", (0, 0): PELE["media"]},
-                  "Mage": {(1, 1): "#7fb84a", (5, 0): "#ff7aa2", (0, 1): "#3f8f5a", (4, 0): "#f7f3ea",
-                           (7, 1): "#6b4a2a", (3, 2): "#4a3424", (7, 2): PELE["media"]}},
-        "props": [{"arq": "cactus_small_A.gltf", "osso": "head", "tam": 0.38, "pos": (0.22, 0.05, 1.05)}],
+        "pecas": ["Knight:Head"] + _de("Barbarian", CORPO),
+        "cores": {"Knight": {(0, 0): "#a8703c", (1, 0): "#4f9a3a", (2, 0): "#2f6b2a"},
+                  "Barbarian": {(0, 0): "#a8703c", (7, 2): "#a8703c", (0, 1): "#8a5a2b", (1, 1): "#6b8a3a",
+                                (2, 1): "#7fb84a", (7, 0): "#4f9a3a", (6, 0): "#6b4027", (7, 1): "#7a5230",
+                                (3, 2): "#5a3a22"}},
+        "acessorios": [("coroa_folhas", {}), ("cogumelos_ombro", {}), ("folhas_corpo", {})],
     },
-    # Astrônomo: chapéu pontudo e manto azul-noite com capa dourada.
+    # Astrônomo: a cabeça é um planetinha com anel e lua; casaco roxo com dourado
+    # e um telescópio de latão nas costas.
     "astronomo_01": {
-        "pecas": _de("Mage", CORPO + ["Head", "Hat", "Cape"]),
-        "cores": {"Mage": {(0, 1): "#1d2a5c", (1, 1): "#1d2a5c", (2, 1): "#f2c14e", (5, 0): "#f2c14e",
-                           (1, 0): "#e9e4d8", (2, 2): "#7df9ff", (7, 1): "#141a33", (0, 0): PELE["clara"],
-                           (7, 2): PELE["clara"]}},
+        "pecas": _de("Mage", CORPO),
+        "cores": {"Mage": {(0, 1): "#8a5ad8", (1, 1): "#8a5ad8", (2, 1): "#f2c14e", (5, 0): "#f2c14e",
+                           (4, 0): "#f2c14e", (2, 2): "#7df9ff", (7, 1): "#1f8a8a", (3, 2): "#3a3fa8",
+                           (0, 0): "#f7f3ea", (7, 2): "#f7f3ea"}},
+        "acessorios": [("planeta", {}), ("telescopio", {})],
     },
-    # Guardião: armadura azul-tormenta e dourado, capa vermelha.
+    # Guardião da Tempestade: armadura azul de nuvem carregada, viseira em T acesa,
+    # crista de raio e ombreiras de nuvem.
     "guardiao_01": {
-        "pecas": _de("Knight", CORPO + ["Head", "Helmet", "Cape"]),
-        "cores": {"Knight": {(3, 0): "#3c5bd6", (7, 0): "#2c3a96", (6, 0): "#f2c14e", (0, 1): "#d8443c",
-                             (7, 1): "#24306e"}},
+        "pecas": _de("Knight", CORPO + ["Helmet"]),
+        "cores": {"Knight": {(3, 0): "#3c4fd6", (7, 0): "#2c3a96", (6, 0): "#ffd23c", (0, 1): "#ffd23c",
+                             (2, 1): "#5d74ff", (7, 1): "#24306e", (4, 0): "#ffd23c"}},
+        "acessorios": [("guardiao", {})],
     },
 }

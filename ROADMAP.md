@@ -952,6 +952,22 @@ Plano completo no doc "Ventania: auditoria e plano de reconstrução dos persona
 - ✅ **Animações**: corrida e trote mais inclinados para a frente; braços do pulo não cruzam mais o rosto.
 - Print: `docs/art/personagens_polimento_1.14.1.jpg`.
 
+## v1.15.1 — cada skin de volta ao próprio conceito
+
+A 1.15.0 trocou os personagens por figuras genéricas do pacote KayKit. Agora cada traje volta a ser quem era (visual da 1.7 e descrições da loja e do passe), só com o acabamento novo.
+
+- ✅ **Recruta e Brisa**: óculos de proteção na testa, cores originais (ciano e jeans; lilás e oliva).
+- ✅ **Capitão Maré**: cabeça de aquário com vidro, água, areia, pedrinhas, algas, castelinho e quepe; peixes e bolhas do TrajeFx reposicionados para o aquário novo.
+- ✅ **Entregador**: capacete fechado com viseira e mochila térmica gigante.
+- ✅ **Escafandro**: capacete de latão com três vigias e grade, gola de parafusos e peitoral rebitado.
+- ✅ **Faz-Tudo**: cabeça de monitor com rosto em pixels, orelhas de parafuso e giroflex na antena.
+- ✅ **Espantalho**: saco de estopa com olhos de botão e boca costurada, chapéu de palha, remendos e o corvo no ombro.
+- ✅ **Explorador das Nuvens**: gorro de aviador com debrum de pelúcia, óculos enormes, cachecol e mochila-hélice.
+- ✅ **Botânico**: madeira e musgo, cogumelos nos ombros, cipó com folhas e flor de vento na cabeça.
+- ✅ **Astrônomo**: cabeça-planeta com continentes, anel, lua e olhos grandes; telescópio de latão nas costas.
+- ✅ **Guardião da Tempestade**: armadura azul, viseira escura com T aceso, crista de raio e ombreiras de nuvem.
+- Print: `docs/art/skins_fieis_1.15.1.jpg`, `docs/art/skins_fieis_rostos_1.15.1.jpg`, `docs/art/skins_fieis_correndo_1.15.1.jpg`.
+
 ## v1.15.0 — personagens sobre base profissional (KayKit CC0)
 
 Os modelos esculpidos por código (1.14) foram descartados: formas primitivas não chegavam no nível pedido.
