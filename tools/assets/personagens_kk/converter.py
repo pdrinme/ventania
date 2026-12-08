@@ -150,6 +150,8 @@ def textura_de(origem):
     """Caminho da paleta de uma malha: personagem-base ou 'prop:<arquivo>'."""
     if origem.startswith("prop:"):
         return os.path.join(KK, "props", origem[5:])
+    if origem.startswith("acc:"):
+        return origem[4:]
     return os.path.join(KK, "adventurers", origem.lower().split("_")[0] + "_texture.png")
 
 
@@ -444,7 +446,7 @@ def atlas(malhas, origem, cores, asset_id):
     px[..., 3] = 1
     cel = {}
     for i, f in enumerate(fontes):
-        chave = f[5:].split(".")[0] if f.startswith("prop:") else f
+        chave = f[5:].split(".")[0] if f.startswith("prop:") else ("acc" if f.startswith("acc:") else f)
         img = colorir(textura_de(f), cores.get(chave, {}))
         h, w = img.shape[:2]
         iy = np.linspace(0, h - 1, C).astype(int)
@@ -468,13 +470,74 @@ def atlas(malhas, origem, cores, asset_id):
     return nova
 
 
+ESPECIAIS = ("M_vidro_ventania", "M_agua_ventania")
+PREVIA = "--previa" in sys.argv
+
+
+def acessorios(cfg, malhas, origem, asset_id):
+    """Peças modeladas (acessorios.py) ajustadas à cabeça KayKit da skin."""
+    import acessorios as ac
+    lista = cfg.get("acessorios", [])
+    if not lista:
+        return
+    of = ac.Oficina(malhas[0].data.uv_layers.active.name)
+    cabeca = [o for o in malhas if o.name.split(".")[0].split("_", 1)[-1] in ("Head", "Helmet")]
+    if cabeca:
+        of.superficie(cabeca)
+    principal = malhas[0].data.materials[0]
+    for nome, args in lista:
+        ac.PECAS[nome](of, **args)
+    caminho = os.path.join(RAIZ, "assets_src", "personagens", "texturas", asset_id + "_acessorios.png")
+    of.paleta(caminho)
+    for o in of.objs:
+        especial = o.get("acc_material", "")
+        if especial:
+            m = bpy.data.materials.get(especial) or bpy.data.materials.new(especial)
+            o.data.materials.append(m)
+        else:
+            o.data.materials.append(principal)
+        origem[o.name] = "acc:" + caminho
+        malhas.append(o)
+
+
+def previa(asset_id, arm, corpo):
+    """Renderiza a skin parada (frente, 3/4, costas e rosto) sem animar nem exportar."""
+    cena = bpy.context.scene
+    cena.render.engine = "BLENDER_EEVEE"
+    cena.eevee.taa_render_samples = 4
+    cena.render.resolution_x, cena.render.resolution_y = 520, 720
+    mundo = bpy.data.worlds.new("w")
+    mundo.color = (0.75, 0.85, 0.95)
+    cena.world = mundo
+    sol = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
+    sol.data.energy = 3.5
+    sol.rotation_euler = (math.radians(50), 0, math.radians(30))
+    cena.collection.objects.link(sol)
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cena.collection.objects.link(cam)
+    cena.camera = cam
+    pasta = os.path.join("/tmp", "previa")
+    os.makedirs(pasta, exist_ok=True)
+    alvo = Vector((0, 0, 1.0))
+    for nome, ang, dist, alt, foco, lente in (("frente", 0, 5.2, 1.1, 1.0, 50), ("34", 35, 5.2, 1.1, 1.0, 50),
+                                             ("costas", 180, 5.2, 1.1, 1.0, 50), ("rosto", 20, 2.2, 1.65, 1.6, 50)):
+        a = math.radians(ang)
+        cam.location = Vector((math.sin(a) * dist, -math.cos(a) * dist, alt))
+        d = Vector((0, 0, foco)) - cam.location
+        cam.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+        cam.data.lens = lente
+        cena.render.filepath = os.path.join(pasta, f"{asset_id}_{nome}.png")
+        bpy.ops.render.render(write_still=True)
+
+
 def converter(asset_id):
     cfg = skins.SKINS[asset_id]
     limpar()
     arm, malhas, acoes, origem = montar(cfg["pecas"])
     props(arm, cfg.get("props", []), malhas, origem)
+    acessorios(cfg, malhas, origem, asset_id)
     extras = []
-    for f in ANIM_EXTRAS:
+    for f in ([] if PREVIA else ANIM_EXTRAS):
         novos, acs = importar(os.path.join(KK, "animacoes", f))
         for o in novos:
             bpy.data.objects.remove(o)
@@ -492,17 +555,25 @@ def converter(asset_id):
     renomear_ossos(arm, corpo)
     arm.name = "Armature"
     arm.data.pose_position = "POSE"
-    # um material só, com o atlas
-    mat = corpo.data.materials[0]
+    # um material com o atlas (+ vidro/água do aquário, trocados na importação)
+    nomes_mat = [m.name if m else "" for m in corpo.data.materials]
+    por_face = [nomes_mat[p.material_index] for p in corpo.data.polygons]
+    mat = next(m for m in corpo.data.materials if m and m.name not in ESPECIAIS)
     mat.name = "MK_" + asset_id
     for n in mat.node_tree.nodes:
         if n.type == "TEX_IMAGE":
             n.image = img
             n.interpolation = "Closest"
-    while len(corpo.data.materials) > 1:
-        corpo.data.materials.pop(index=1)
-    for pol in corpo.data.polygons:
-        pol.material_index = 0
+    especiais = [n for n in ESPECIAIS if n in por_face]
+    corpo.data.materials.clear()
+    corpo.data.materials.append(mat)
+    for n in especiais:
+        corpo.data.materials.append(bpy.data.materials[n])
+    for pol, n in zip(corpo.data.polygons, por_face):
+        pol.material_index = 1 + especiais.index(n) if n in especiais else 0
+    if PREVIA:
+        previa(asset_id, arm, corpo)
+        return
     animar(arm, acoes, s_total, extras)
     # ações que não viraram trilha não vão para o GLB
     usadas = {s.action for t in arm.animation_data.nla_tracks for s in t.strips}

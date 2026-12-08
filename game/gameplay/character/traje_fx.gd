@@ -10,9 +10,9 @@ extends Node3D
 const PEIXES := ["res://assets/mochilas_acessorios/peixe_laranja_01.glb", "res://assets/mochilas_acessorios/peixe_amarelo_01.glb",
 		"res://assets/mochilas_acessorios/peixe_laranja_01.glb"]
 ## Interior do aquário no espaço do osso Head (origem no pescoço, Y para cima):
-## largura 0,40 (x), profundidade 0,30 (z), água de 0,03 a 0,29 m acima da base.
-const CENTRO := Vector3(0, 0.17, 0)
-const RAIO := Vector2(0.13, 0.08)
+## largura ~0,47 (x), profundidade ~0,36 (z), água de ~0,07 a 0,40 m acima do pescoço.
+const CENTRO := Vector3(0, 0.24, 0)
+const RAIO := Vector2(0.15, 0.1)
 ## Peixes e bolhas só são desenhados até esta distância da câmera (de longe não se
 ## distinguem; o vidro e a água continuam).
 const DISTANCIA_DETALHE := 30.0
@@ -61,7 +61,7 @@ func _ready() -> void:
 	var bolhas := CPUParticles3D.new()
 	bolhas.amount = 6
 	bolhas.lifetime = 1.4
-	bolhas.position = Vector3(0.13, 0.03, -0.08)
+	bolhas.position = Vector3(0.19, 0.17, 0.11)
 	bolhas.direction = Vector3.UP
 	bolhas.spread = 8.0
 	bolhas.initial_velocity_min = 0.12
